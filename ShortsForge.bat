@@ -7,6 +7,8 @@ set "ROOT=%~dp0"
 
 rem Cho phien nay thay cac chuong trinh vua cai (winget, agy)
 set "PATH=%LOCALAPPDATA%\Microsoft\WinGet\Links;%LOCALAPPDATA%\agy\bin;%PATH%"
+rem transformers tu tai kernel can triton (khong co tren Windows): tat di
+set "USE_HUB_KERNELS=NO"
 
 echo ==========================================================
 echo   ShortsForge  -  lan dau se tu cai dat, mat 10-20 phut

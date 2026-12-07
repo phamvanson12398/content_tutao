@@ -84,7 +84,7 @@ Thêm ngôn ngữ mới: chép một file yaml trong `languages/`, đổi `code`
 | agy dừng để hỏi quyền | Giữ `agy.skip_permissions: true`, hoặc cho phép thư mục `jobs` trong cài đặt của agy |
 | `PyTorch không thấy GPU` | Cập nhật driver NVIDIA, rồi chạy lại `ShortsForge.bat` (nó tự cài lại PyTorch hợp với card) |
 | Card GTX 10xx đọc chậm | Bình thường: card đời cũ chạy float32. Giảm `tts.num_step` xuống 16 trong `settings.yaml` để nhanh hơn |
-| `No module named 'triton'` | Giữ `tts.attn_implementation: sdpa` trong `settings.yaml` |
+| `No module named 'triton'` | Tool đã tắt kernel cần triton (`USE_HUB_KERNELS=NO`) và giữ `tts.attn_implementation: sdpa`. Nếu vẫn lỗi, gửi `logs/errors.log` |
 | `Chưa có giọng mẫu` | Tạo giọng đó ở tab **Tạo giọng đọc** |
 | Chữ hiện ô vuông | Thiếu font: chạy lại `ShortsForge.bat` khi có mạng, kiểm tra `fonts` trong yaml |
 

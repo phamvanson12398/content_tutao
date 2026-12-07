@@ -12,6 +12,10 @@ from .lang import Lang, spoken_text
 
 SR = 24000  # OmniVoice xuất 24 kHz
 
+# transformers 5.x tự tải "hub kernels" (như liger-kernels) khi nạp model. Các kernel này cần triton,
+# không có bản cho Windows, nên báo "No module named 'triton'". Chỉ đọc thì không cần chúng.
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
+
 
 class TTSError(RuntimeError):
     pass
@@ -85,11 +89,16 @@ class OmniVoiceEngine:
                 raise TTSError("PyTorch không thấy GPU NVIDIA. Kiểm tra driver, hoặc cài lại torch bản CUDA "
                                "(chạy lại ShortsForge.bat).")
             attn = self.cfg.get("attn_implementation", "sdpa")
+            os.environ["USE_HUB_KERNELS"] = "NO"
             kwargs = {"device_map": self.cfg["device"], "dtype": pick_dtype(torch, self.cfg)}
-            try:
-                model = OmniVoice.from_pretrained(model_id, attn_implementation=attn, **kwargs)
-            except (TypeError, ValueError):
-                model = OmniVoice.from_pretrained(model_id, **kwargs)
+            attempts = [{"attn_implementation": attn, "use_kernels": False}, {"use_kernels": False}, {}]
+            for i, extra in enumerate(attempts):
+                try:
+                    model = OmniVoice.from_pretrained(model_id, **extra, **kwargs)
+                    break
+                except (TypeError, ValueError):
+                    if i == len(attempts) - 1:
+                        raise
             force_attention(model, attn)
             self._models[model_id] = model
         return self._models[model_id]

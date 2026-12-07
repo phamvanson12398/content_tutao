@@ -53,3 +53,29 @@ def test_force_attention_switches_flex_to_sdpa():
     force_attention(model, "sdpa")
     assert model.llm.config._attn_implementation == "sdpa"
     assert model.config._attn_implementation == "sdpa"
+
+
+def test_engine_disables_hub_kernels(monkeypatch, settings):
+    """transformers không được tải kernel cần triton khi nạp OmniVoice."""
+    import os
+    import sys
+    import types
+
+    from shortsforge import tts
+
+    seen = {}
+
+    class FakeOmni:
+        @classmethod
+        def from_pretrained(cls, model_id, **kw):
+            seen.update(kw, env=os.environ.get("USE_HUB_KERNELS"))
+            return types.SimpleNamespace()
+
+    fake_torch = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: False), float32="f32")
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(sys.modules, "omnivoice", types.SimpleNamespace(OmniVoice=FakeOmni))
+    monkeypatch.delenv("USE_HUB_KERNELS", raising=False)
+    cfg = dict(settings, tts=dict(settings["tts"], device="cpu"))
+    tts.OmniVoiceEngine(cfg)._model("x")
+    assert seen["use_kernels"] is False and seen["env"] == "NO"
+    assert seen["attn_implementation"] == "sdpa"
