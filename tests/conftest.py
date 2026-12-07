@@ -43,7 +43,7 @@ def fonts():
         for role in ("title", "subtitle"):
             f = FONT_DIR / lang.font_file(role)
             if not f.exists():
-                f.write_bytes(b"fake")
+                f.write_bytes(b"fake" * 5000)  # lớn hơn ngưỡng file hỏng
                 created.append(f)
     yield
     for f in created:

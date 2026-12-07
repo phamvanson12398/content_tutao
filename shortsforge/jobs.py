@@ -121,6 +121,10 @@ def create_job(jobs_dir: Path, clips: list[Path], lang_code: str, voice_id: str 
     shutil.copy2(LANG_DIR / f"{lang.code}.yaml", path / "lang.yaml")
     for schema in SCHEMA_DIR.glob("*.json"):
         shutil.copy2(schema, path / "schemas" / schema.name)
+    from .fonts import download_fonts, font_ok
+    need = [lang.font_file(r) for r in ("title", "subtitle")]
+    if not all(font_ok(n) for n in need):
+        download_fonts(need, log=lambda m: None)  # thiếu thì tự tải
     missing = []
     for role in ("title", "subtitle"):
         font = FONT_DIR / lang.font_file(role)
@@ -130,7 +134,8 @@ def create_job(jobs_dir: Path, clips: list[Path], lang_code: str, voice_id: str 
             missing.append(font.name)
     if missing:
         raise FileNotFoundError(
-            f"Thiếu font {', '.join(missing)} trong assets/fonts. Chạy: python scripts/download_fonts.py")
+            f"Thiếu font {', '.join(missing)} trong assets/fonts và tải tự động không được (kiểm tra mạng). "
+            f"Có thể tự tải font từ fonts.google.com rồi chép vào {FONT_DIR}")
 
     cfg = JobConfig(job_id=path.name, lang=lang.code, voice_id=voice_id, max_sec=max_sec,
                     clips=names, qa=qa, bgm=str(bgm) if bgm else None)

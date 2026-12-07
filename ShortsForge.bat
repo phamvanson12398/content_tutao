@@ -9,6 +9,9 @@ rem Cho phien nay thay cac chuong trinh vua cai (winget, agy)
 set "PATH=%LOCALAPPDATA%\Microsoft\WinGet\Links;%LOCALAPPDATA%\agy\bin;%PATH%"
 rem transformers tu tai kernel can triton (khong co tren Windows): tat di
 set "USE_HUB_KERNELS=NO"
+rem Python in chu tieng Viet khong bi loi bang ma tren Windows
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
 
 echo ==========================================================
 echo   ShortsForge  -  lan dau se tu cai dat, mat 10-20 phut
@@ -121,7 +124,7 @@ where nvidia-smi >nul 2>nul || echo [!] Khong thay nvidia-smi. Cap nhat driver N
 
 rem ---------------------------------------------------------- 6. Font
 echo [6/7] Kiem tra font ...
-"%VPY%" scripts\download_fonts.py >nul
+"%VPY%" scripts\download_fonts.py
 if errorlevel 1 echo [!] Thieu mot so font. Chay lai file nay khi co mang.
 
 rem ---------------------------------------------------------- 7. Mo giao dien
