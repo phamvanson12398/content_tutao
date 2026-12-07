@@ -243,10 +243,6 @@ class Renderer:
                         cv2.ellipse(box, c, (r, r), -90, a, a + 14, RED_RGB, 6, cv2.LINE_AA)
                 else:
                     cv2.ellipse(box, c, (r, r), -90, 0, 360 * grow, RED_RGB, 6, cv2.LINE_AA)
-            elif it["type"] == "draw":
-                pts = [to_box(p) for p in it["points"]]
-                _draw_progress(box, pts, DRAW_COLORS.get(it.get("color", "red"), RED_RGB),
-                               _smooth((t_out - t0) / 0.6))
             elif it["type"] == "arrow":
                 tail, tip = _arrow_points(to_box(it["to"]), to_box(it["from"]) if it.get("from") else None,
                                           W_OUT, lay.vh, it.get("r", 0) * scale)
@@ -490,30 +486,6 @@ def _arrow_points(target: tuple[int, int], toward: tuple[int, int] | None, w: in
             break
     tip, tail = best
     return (int(tail[0]), int(tail[1])), (int(tip[0]), int(tip[1]))
-
-
-DRAW_COLORS = {"red": (235, 30, 40), "blue": (30, 140, 255), "yellow": (255, 225, 0), "orange": (255, 138, 0),
-               "green": (40, 200, 90), "white": (255, 255, 255)}
-
-
-def _draw_progress(box: np.ndarray, pts: list[tuple[int, int]], color, k: float) -> None:
-    """Vẽ đường gấp khúc dày, viền trắng, kéo dài dần theo k (0 → 1)."""
-    import cv2
-    lens = [math.dist(a, b) for a, b in zip(pts, pts[1:])]
-    left = sum(lens) * k
-    path = [pts[0]]
-    for (a, b), L in zip(zip(pts, pts[1:]), lens):
-        if left <= 0:
-            break
-        if left >= L:
-            path.append(b)
-        else:
-            f = left / L if L else 1
-            path.append((int(a[0] + (b[0] - a[0]) * f), int(a[1] + (b[1] - a[1]) * f)))
-        left -= L
-    arr = np.array(path, np.int32).reshape(-1, 1, 2)
-    cv2.polylines(box, [arr], False, (255, 255, 255), 22, cv2.LINE_AA)
-    cv2.polylines(box, [arr], False, color, 14, cv2.LINE_AA)
 
 
 def _clampx(x: int, img: np.ndarray) -> int:

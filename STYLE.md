@@ -36,7 +36,7 @@ ngữ video. Không dịch máy từng chữ.
 | 3. Tua lại và chỉ ra | **Tua lại** vài giây, **dừng hình**, **khoanh đỏ** (có thể 2 vòng cùng lúc) vật khó thấy | "Ngay lúc xe định đi qua thì dây câu đã được quăng ra…" |
 | 4. Hậu quả và cân nhắc lỗi | Vẫn đứng hình hoặc chạy chậm | "Không biết nên cứ thế chạy qua và gây tai nạn" + "Cái này chắc chắn là khó thấy…" |
 | 5. Soi chi tiết | **Zoom** vào chi tiết + **khoanh nét đứt** ngay trong lúc zoom | "여기 보시면 … 보이시죠" → *Các bạn nhìn đây, thấy … đúng không?* |
-| 6. Minh hoạ | **Vẽ đường màu** (`draw`) lên hình để dựng lại vật vô hình / đường đi | "그러니까 … 이런 모양으로…" → *Tức là … theo kiểu thế này* |
+| 6. Chỉ điểm | **Mũi tên** ngắn chỉ vào vật hoặc điểm đích (chỗ xe định rẽ vào, chỗ va chạm) | "그러니까 … 여기로…" → *Tức là … chỗ này đây* |
 
 Sau đó mới tới phần đối thoại (thoại cảm xúc, bong bóng, ô chat) và kết luận / bài học.
 Ở câu chuyện hành động (xe tạt đầu): **mũi tên** chỉ vào chiếc xe sai ngay khi nó bắt đầu lấn, **zoom + khoanh** chiếc xe
@@ -146,11 +146,11 @@ giống các kênh tổng hợp camera hành trình:
 - **Mũi tên đỏ** (`arrow`, `to` = điểm trên **vật**): mũi tên chỉ dùng để **chỉ vào một vật** (chiếc xe sai,
   người, biển báo, đèn, ổ gà). Code vẽ mũi tên ngắn, đầu mũi dừng ngay trước vật và nhấp nhô nhẹ. `from` (tuỳ chọn)
   chỉ để chọn mũi tên đến từ phía nào; `r` (tuỳ chọn) = bán kính vòng tròn đang khoanh vật đó để mũi tên dừng
-  ngoài vòng. `to` phải nằm **đúng trên vật** ở giây đó (xem ảnh lưới), không chỉ vào mặt đường trống.
-  **Không dùng mũi tên để vẽ hướng đi / đường chạy**: việc đó dùng `draw`.
+  ngoài vòng. `to` phải nằm **đúng trên vật** ở giây đó (xem ảnh lưới), hoặc đúng **điểm đích** (chỗ xe định
+  rẽ vào, chỗ va chạm), không chỉ vào mặt đường trống vô nghĩa.
+  **Không kẻ đường đi / đường thẳng** lên hình: ShortsForge không có loại vẽ đường. Muốn nói xe đi đâu thì
+  mũi tên chỉ vào điểm đích và lời dẫn giải thích.
 - **Zoom** (`zoom`, `box` = vùng chi tiết): phóng vùng đó lên khung video, chuyển vào và ra mượt 0,3 giây, dài 2–4 giây.
-- **Vẽ minh hoạ** (`draw`, `points` = các điểm, `color`): kẻ đường màu dày lên hình để dựng lại vật gần như
-  vô hình (dây câu, cần câu) hoặc **đường xe đã chạy / hướng lấn làn**. Đường tự kéo dài trong 0,6 giây.
 - Được **kết hợp**: zoom rồi khoanh ngay trong lúc zoom; 2 vòng tròn cùng lúc cho 2 vật liên quan;
   mũi tên + vòng tròn. Toạ độ vẫn ghi theo khung gốc, code tự đổi khi đang zoom.
 - Toạ độ đọc trên ảnh lưới `work/frames/...` **tại đúng giây đó**. Vật di chuyển thì chọn lúc nó đứng yên

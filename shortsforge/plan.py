@@ -4,10 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 REPLAY_SPEED = 0.6
-EMPHASIS = ("circle", "arrow", "zoom", "draw")
+EMPHASIS = ("circle", "arrow", "zoom")
 DIALOGUE = ("chat", "bubble", "speaker")
 TEXT_TYPES = ("narration", "shout", "bubble", "chat", "speaker", "aside", "sfx")
-VISUAL_IN_REPLAY = ("circle", "arrow", "zoom", "draw", "blur", "meme")  # lặp lại trong đoạn phát chậm
+VISUAL_IN_REPLAY = ("circle", "arrow", "zoom", "blur", "meme")  # lặp lại trong đoạn phát chậm
 TOL = 0.05
 
 
@@ -253,7 +253,7 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
         per_seg[sid][kind] = per_seg[sid].get(kind, 0) + 1
         need = {"narration": ["text"], "shout": ["text"], "aside": ["text", "at"], "sfx": ["text"],
                 "bubble": ["text", "at"], "speaker": ["name", "text"], "chat": ["messages"],
-                "circle": ["at"], "arrow": ["to"], "zoom": ["box"], "draw": ["points"], "meme": ["sticker"], "blur": ["box"]}
+                "circle": ["at"], "arrow": ["to"], "zoom": ["box"], "meme": ["sticker"], "blur": ["box"]}
         miss = [k for k in need[kind] if not it.get(k)]
         if miss:
             problems.append(f"{label}: thiếu {', '.join('`' + m + '`' for m in miss)}.")
@@ -315,8 +315,8 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
         if not counts.get("narration"):
             problems.append(f"{name}: chưa có dòng `narration` (lời dẫn) nào.")
         if not any(counts.get(k) for k in EMPHASIS):
-            problems.append(f"{name}: chưa có phân tích nào. Thêm ít nhất một `circle`, `arrow`, `zoom` hoặc "
-                            "`draw` vào chi tiết quan trọng (STYLE.md mục 6).")
+            problems.append(f"{name}: chưa có phân tích nào. Thêm ít nhất một `circle`, `arrow` hoặc `zoom` "
+                            "vào chi tiết quan trọng (STYLE.md mục 6).")
         if not counts.get("meme"):
             problems.append(f"{name}: chưa có `meme`. Thêm ít nhất một meme phản ứng hợp cảm xúc (STYLE.md mục 6b).")
         if length >= 12 and not any(counts.get(k) for k in DIALOGUE):
@@ -331,7 +331,7 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
             got = frozen.get((sid, k), [])
             if not any(x in EMPHASIS for x in got):
                 problems.append(f"Câu chuyện {sid}: dừng hình số {k} chưa có phân tích. Thêm item `circle`, `arrow`, "
-                                f"`zoom` hoặc `draw` có `\"freeze\": {k}`.")
+                                f"hoặc `zoom` có `\"freeze\": {k}`.")
             if "narration" not in got:
                 problems.append(f"Câu chuyện {sid}: dừng hình số {k} chưa có lời giải thích. Thêm `narration` có "
                                 f"`\"freeze\": {k}`.")
