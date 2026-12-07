@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+jobs/
+assets/fonts/*.ttf
+voices/**/*.pt
+voices/**/*.wav
+*.log

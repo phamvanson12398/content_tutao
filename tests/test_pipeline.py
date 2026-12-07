@@ -1,0 +1,80 @@
+import json
+
+import pytest
+
+from shortsforge.checks import check_voice_lines
+from shortsforge.jobs import Job, create_job
+from shortsforge.lang import load_lang
+from shortsforge.media import probe
+from shortsforge.pipeline import run_pipeline, update_script_and_revoice
+
+
+def test_create_job_copies_everything(settings, clip, tmp_path):
+    job = create_job(tmp_path / "jobs", [clip], "ko", "ko_nam", None)
+    for f in ("STYLE.md", "TASK.md", "lang.yaml", "job.json", "schemas/voice_script.schema.json"):
+        assert (job.path / f).exists(), f
+    task = (job.path / "TASK.md").read_text(encoding="utf-8")
+    assert "Korean" in task and "Tự động" in task and "BlackHanSans-Regular.ttf" in task
+    assert "$" not in task.replace("$ ", "")  # mọi biến đã được thay
+    assert (job.path / "fonts" / "BlackHanSans-Regular.ttf").exists()
+
+
+def test_max_duration_goes_into_task(settings, clip, tmp_path):
+    job = create_job(tmp_path / "jobs", [clip], "vi", None, 90)
+    assert "Tối đa 90 giây" in (job.path / "TASK.md").read_text(encoding="utf-8")
+
+
+def test_voice_line_checks():
+    lang = load_lang("vi")
+    good = {"lines": [{"id": 1, "t": [0, 3], "text": "một hai ba bốn năm"},
+                      {"id": 2, "t": [3.2, 4], "text": "(ha ha)", "voice": False}]}
+    assert check_voice_lines(good, lang, 5) == []
+    bad = {"lines": [{"id": 1, "t": [0, 1], "text": "một hai ba bốn năm sáu bảy tám"},
+                     {"id": 2, "t": [0.5, 2], "text": "chín mười"},
+                     {"id": 3, "t": [4, 9], "text": "mười một"}]}
+    probs = "\n".join(check_voice_lines(bad, lang, 5))
+    assert "Câu 1 quá nhanh" in probs and "Câu 2: bắt đầu" in probs and "Câu 3: kết thúc" in probs
+
+
+def test_full_pipeline_with_fake_agy(settings, clip):
+    events = []
+    res = run_pipeline([clip], "vi", None, None, settings, qa=True,
+                       progress=lambda s, st, m: events.append((s, st)))
+    final = probe(res["video"])
+    assert (final["width"], final["height"]) == (1080, 1920)
+    assert final["has_audio"] and abs(final["duration"] - 6.0) < 0.3
+    assert res["thumbnail"].exists()
+    assert "#camhanhtrinh" in res["caption"].read_text(encoding="utf-8")
+    assert all((s, "ok") in events for s in range(1, 9))
+    job = Job(res["job"])
+    assert (job.tts_dir / "001.wav").exists() and not (job.tts_dir / "002.wav").exists()  # câu voice=false không đọc
+
+
+def test_agy_retry_on_too_fast_line(settings, clip, monkeypatch):
+    monkeypatch.setenv("FAKE_AGY_MODE", "too_fast")
+    res = run_pipeline([clip], "vi", None, 60, settings, qa=False)
+    job = Job(res["job"])
+    assert (job.path / "FIX.md").exists()
+    assert "Câu 1 quá nhanh" in (job.path / "FIX.md").read_text(encoding="utf-8")
+    assert "\n- " in (job.path / "FIX.md").read_text(encoding="utf-8")
+
+
+def test_manual_edit_revoices_only_changed_line(settings, clip):
+    res = run_pipeline([clip], "vi", None, None, settings, qa=False)
+    job = Job(res["job"])
+    before = (job.tts_dir / "001.wav").stat().st_mtime_ns
+    lines = job.load_json("voice_script.json")["lines"]
+    lines[2]["text"] = "Sợi dây câu chắn ngang"
+    problems, out = update_script_and_revoice(job, lines, settings)
+    assert problems == [] and out.exists()
+    assert (job.tts_dir / "001.wav").stat().st_mtime_ns == before
+    assert job.load_json("voice_script.json")["lines"][2]["text"] == "Sợi dây câu chắn ngang"
+
+    lines[0]["t"] = [0.3, 0.6]  # quá ngắn → bị từ chối, không ghi đè
+    problems, out = update_script_and_revoice(job, lines, settings)
+    assert out is None and any("quá nhanh" in p for p in problems)
+
+
+def test_missing_voice_id_rejected(clip, tmp_path):
+    with pytest.raises(ValueError):
+        create_job(tmp_path / "jobs", [clip], "vi", "khong_co", None)

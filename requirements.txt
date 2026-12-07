@@ -1,0 +1,9 @@
+# Cai PyTorch ban CUDA TRUOC (install_windows.bat lo viec nay), roi moi cai file nay.
+gradio>=5.0
+pyyaml>=6.0
+jsonschema>=4.20
+numpy>=1.26
+soundfile>=0.12
+pywinpty>=2.0; sys_platform == "win32"
+omnivoice
+pytest>=8.0

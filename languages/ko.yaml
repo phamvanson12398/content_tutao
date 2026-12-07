@@ -1,0 +1,14 @@
+code: ko
+name: "한국어 (tiếng Hàn)"
+agy_name: "Korean (한국어)"
+count_unit: hangul_block             # đếm khối chữ Hangul
+max_rate: 7.0
+sub_max_chars: 18
+line_break: space                    # ngắt dòng ở dấu cách giữa các cụm từ (어절)
+fonts:
+  title: { file: BlackHanSans-Regular.ttf, family: "Black Han Sans" }
+  subtitle: { file: NanumGothic-Bold.ttf, family: "NanumGothic Bold" }
+sample_text: "안녕하세요, 오늘은 정말 믿을 수 없는 도로 위 상황을 함께 보겠습니다."
+voices:
+  - { id: ko_nam, file: voices/ko/nam.pt, label: "Nam (ko)" }
+  - { id: ko_nu, file: voices/ko/nu.pt, label: "Nữ (ko)" }

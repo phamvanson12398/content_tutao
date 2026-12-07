@@ -1,0 +1,14 @@
+code: zh
+name: "中文 (tiếng Trung)"
+agy_name: "Simplified Chinese (简体中文)"
+count_unit: char
+max_rate: 5.0
+sub_max_chars: 16
+line_break: char
+fonts:
+  title: { file: ZCOOLKuaiLe-Regular.ttf, family: "ZCOOL KuaiLe" }
+  subtitle: { file: ZCOOLKuaiLe-Regular.ttf, family: "ZCOOL KuaiLe" }
+sample_text: "大家好，今天我们一起来看一段难以置信的道路瞬间。"
+voices:
+  - { id: zh_male, file: voices/zh/male.pt, label: "Nam (zh)" }
+  - { id: zh_female, file: voices/zh/female.pt, label: "Nữ (zh)" }

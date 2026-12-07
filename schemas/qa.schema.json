@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "qa.json - agy chấm bản cuối",
+  "type": "object",
+  "required": ["pass", "issues"],
+  "properties": {
+    "pass": { "type": "boolean", "description": "true nếu không còn lỗi mức high" },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["t", "severity", "type", "desc"],
+        "properties": {
+          "t": { "type": "number", "minimum": 0 },
+          "severity": { "enum": ["high", "low"] },
+          "type": { "enum": ["layout", "text", "voice_sync", "voice_text", "blur", "effect", "story", "other"] },
+          "desc": { "type": "string" },
+          "fix": { "type": "string" }
+        }
+      }
+    }
+  }
+}

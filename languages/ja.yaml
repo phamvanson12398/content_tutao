@@ -1,0 +1,14 @@
+code: ja
+name: "日本語 (tiếng Nhật)"
+agy_name: "Japanese (日本語)"
+count_unit: char                     # đếm ký tự kana và kanji
+max_rate: 8.0
+sub_max_chars: 16
+line_break: char                     # không có dấu cách, ngắt theo số ký tự
+fonts:
+  title: { file: DelaGothicOne-Regular.ttf, family: "Dela Gothic One" }
+  subtitle: { file: MPLUS1p-Bold.ttf, family: "M PLUS 1p Bold" }
+sample_text: "皆さんこんにちは、今日は信じられない道路の瞬間を一緒に見ていきましょう。"
+voices:
+  - { id: ja_male, file: voices/ja/male.pt, label: "Nam (ja)" }
+  - { id: ja_female, file: voices/ja/female.pt, label: "Nữ (ja)" }

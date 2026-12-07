@@ -1,0 +1,15 @@
+code: vi
+name: "Tiếng Việt"
+agy_name: "Vietnamese (tiếng Việt)"   # tên ngôn ngữ đưa vào yêu cầu cho agy
+count_unit: syllable                 # đếm âm tiết (các chữ cách nhau bởi dấu cách)
+max_rate: 4.5                        # âm tiết/giây; vượt thì bắt agy rút gọn câu
+sub_max_chars: 32                    # số ký tự tối đa mỗi dòng phụ đề
+line_break: space                    # chỉ ngắt dòng ở dấu cách
+fonts:
+  title: { file: BeVietnamPro-Black.ttf, family: "Be Vietnam Pro Black" }
+  subtitle: { file: BeVietnamPro-Bold.ttf, family: "Be Vietnam Pro Bold" }
+# tts_model: termanteus/omnivoice-vietnamese   # bỏ dấu # để dùng bản tinh chỉnh tiếng Việt (nghe thử trước)
+sample_text: "Xin chào các bạn, hôm nay chúng ta cùng xem một tình huống giao thông khó tin."
+voices:
+  - { id: vi_nam, file: voices/vi/nam.pt, label: "Nam (vi)" }
+  - { id: vi_nu, file: voices/vi/nu.pt, label: "Nữ (vi)" }

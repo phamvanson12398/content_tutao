@@ -1,0 +1,191 @@
+"""Giao diện ShortsForge. Chạy: python app.py rồi mở http://127.0.0.1:7860"""
+from __future__ import annotations
+
+import queue
+import threading
+import traceback
+from pathlib import Path
+
+import gradio as gr
+
+from shortsforge.config import load_settings
+from shortsforge.jobs import Job
+from shortsforge.lang import list_langs, load_lang, reading_rate
+from shortsforge.pipeline import STATIONS, run_pipeline, update_script_and_revoice
+from shortsforge.tts import preview_voice
+
+SETTINGS = load_settings()
+LANGS = {l.code: l for l in list_langs()}
+DURATIONS = {
+    "Tự động (AI quyết theo nội dung)": None,
+    "Tối đa 1 phút": 60,
+    "Tối đa 2 phút 30": 150,
+    "Tối đa 3 phút": 180,
+}
+ICON = {"wait": "⚪", "run": "🔵", "ok": "🟢", "skip": "⏭️", "fail": "🔴"}
+TABLE_HEADERS = ["id", "bắt đầu", "kết thúc", "lời đọc", "đọc?", "tốc độ"]
+
+
+def voice_choices(code: str):
+    lang = LANGS[code]
+    choices = [(v["label"] + ("" if lang.voice_path(v["id"]).exists() else " (chưa tạo)"), v["id"])
+               for v in lang.voices]
+    return gr.update(choices=choices, value=choices[0][1] if choices else None)
+
+
+def render_progress(state: dict) -> str:
+    rows = []
+    for n, name in STATIONS.items():
+        status, msg = state.get(n, ("wait", ""))
+        rows.append(f"{ICON[status]} **{n}. {name}**" + (f": {msg}" if msg else ""))
+    return "\n\n".join(rows)
+
+
+def script_table(job: Job):
+    script = job.load_json("voice_script.json")
+    lang = job.lang
+    rows = []
+    for l in script["lines"]:
+        t0, t1 = l["t"]
+        voiced = l.get("voice", True)
+        rate = reading_rate(l["text"], t1 - t0, lang.count_unit) if voiced else 0
+        flag = " ⚠️ quá nhanh" if voiced and rate > lang.max_rate else ""
+        rows.append([l["id"], round(t0, 2), round(t1, 2), l["text"], "có" if voiced else "không",
+                     f"{rate:.1f} {lang.unit_label}/giây{flag}" if voiced else ""])
+    return rows
+
+
+def notes_md(job: Job) -> str:
+    try:
+        notes = job.load_json("edit_notes.json")
+    except FileNotFoundError:
+        return ""
+    segs = "\n".join(f"- {s['emoji']} **{s['title_line1']} / {s['title_line2']}** "
+                     f"({s['start']:.0f}–{s['end']:.0f}s): {s['summary']}" for s in notes["segments"])
+    return f"**Thời lượng {notes['duration']:.0f} giây.** {notes['duration_reason']}\n\n{segs}"
+
+
+def outputs(job: Job) -> list[str]:
+    return [str(p) for p in (job.final, job.out / "thumbnail.jpg", job.out / "caption.txt",
+                             job.voice_script) if p.exists()]
+
+
+def on_run(files, lang_code, voice_id, duration_label, use_qa):
+    if not files:
+        raise gr.Error("Hãy thả ít nhất một clip.")
+    clips = [Path(f if isinstance(f, str) else f.name) for f in files]
+    events: queue.Queue = queue.Queue()
+    state: dict = {}
+    log_lines: list[str] = []
+    result: dict = {}
+
+    def progress(station, status, msg):
+        events.put((station, status, msg))
+
+    def worker():
+        try:
+            result["out"] = run_pipeline(clips, lang_code, voice_id, DURATIONS[duration_label],
+                                         SETTINGS, qa=use_qa, progress=progress)
+        except Exception as e:  # báo lỗi lên giao diện
+            result["error"] = f"{e}"
+            result["trace"] = traceback.format_exc()
+        finally:
+            events.put(None)
+
+    threading.Thread(target=worker, daemon=True).start()
+    yield render_progress(state), "", None, None, None, "", None
+    while True:
+        item = events.get()
+        if item is None:
+            break
+        station, status, msg = item
+        if station == 0:
+            log_lines.append(msg)
+            del log_lines[:-200]
+        else:
+            state[station] = (status, msg)
+            if status in ("ok", "fail", "skip") or station == 1:
+                log_lines.append(f"\n[{STATIONS[station]}] {status} {msg}\n")
+        yield render_progress(state), "".join(log_lines)[-6000:], gr.update(), gr.update(), gr.update(), gr.update(), gr.update()
+
+    if "error" in result:
+        log_lines.append("\n\n" + result["trace"])
+        yield render_progress(state), "".join(log_lines)[-6000:], None, None, None, "", None
+        raise gr.Error(result["error"][:500])
+    job = Job(result["out"]["job"])
+    yield (render_progress(state), "".join(log_lines)[-6000:], str(job.final), outputs(job),
+           script_table(job), notes_md(job), str(job.path))
+
+
+def on_revoice(job_path, table):
+    if not job_path:
+        raise gr.Error("Chưa có video nào để sửa.")
+    job = Job(Path(job_path))
+    rows = table.values.tolist() if hasattr(table, "values") else table
+    lines = []
+    for r in rows:
+        if r[0] in (None, "") or str(r[3]).strip() == "":
+            continue
+        lines.append({"id": int(r[0]), "t": [float(r[1]), float(r[2])], "text": str(r[3]).strip(),
+                      "voice": str(r[4]).strip().lower() not in ("không", "khong", "no", "false", "0")})
+    lines.sort(key=lambda l: l["t"][0])
+    problems, out = update_script_and_revoice(job, lines, SETTINGS)
+    if problems:
+        raise gr.Error("Chưa lưu được vì:\n" + "\n".join(problems[:6]))
+    return str(out), outputs(job), script_table(job)
+
+
+def on_preview(lang_code, voice_id):
+    lang = load_lang(lang_code)
+    tmp = Path(SETTINGS["jobs_dir"]) / f"_preview_{lang_code}_{voice_id}.wav"
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        return str(preview_voice(lang, voice_id, SETTINGS, tmp))
+    except Exception as e:
+        raise gr.Error(str(e)) from e
+
+
+def build_ui() -> gr.Blocks:
+    first = "vi" if "vi" in LANGS else next(iter(LANGS))
+    with gr.Blocks(title="ShortsForge") as demo:
+        gr.Markdown("# ShortsForge\nThả clip, chọn ngôn ngữ, bấm **Tạo video**. agy dựng hình, OmniVoice đọc lời.")
+        job_path = gr.State("")
+        with gr.Row():
+            with gr.Column(scale=1):
+                files = gr.File(label="1. Clip nguồn (kéo thả MP4)", file_count="multiple",
+                                file_types=[".mp4", ".mov", ".mkv", ".webm"])
+                lang = gr.Dropdown(label="Ngôn ngữ video", value=first,
+                                   choices=[(l.name, l.code) for l in LANGS.values()])
+                with gr.Row():
+                    voice = gr.Dropdown(label="Giọng đọc", scale=3)
+                    btn_prev = gr.Button("Nghe thử", scale=1)
+                preview = gr.Audio(label="Giọng mẫu", interactive=False)
+                duration = gr.Dropdown(label="Thời lượng", choices=list(DURATIONS),
+                                       value=next(iter(DURATIONS)),
+                                       info="Để Tự động thì agy giữ trọn từng câu chuyện và chỉ cắt đoạn thừa.")
+                use_qa = gr.Checkbox(label="Cho agy xem lại bản cuối và tự sửa", value=SETTINGS["qa"]["enabled"])
+                btn_run = gr.Button("Tạo video", variant="primary", size="lg")
+            with gr.Column(scale=1):
+                prog = gr.Markdown(render_progress({}), label="Tiến độ")
+                video = gr.Video(label="Video hoàn chỉnh", height=560)
+                files_out = gr.File(label="Tải về", file_count="multiple")
+        notes = gr.Markdown()
+        with gr.Accordion("Lời đọc: sửa từng câu rồi bấm đọc lại", open=False):
+            table = gr.Dataframe(headers=TABLE_HEADERS, datatype=["number", "number", "number", "str", "str", "str"],
+                                 interactive=True, wrap=True)
+            gr.Markdown("Sửa chữ hoặc thời gian. Cột **đọc?** ghi `có` hoặc `không`. Chỉ các câu đã sửa được đọc lại.")
+            btn_revoice = gr.Button("Lưu, đọc lại câu đã sửa và ghép lại", variant="primary")
+        with gr.Accordion("Nhật ký agy", open=False):
+            log = gr.Textbox(lines=16, max_lines=16, show_label=False, autoscroll=True)
+
+        demo.load(voice_choices, inputs=lang, outputs=voice)
+        lang.change(voice_choices, inputs=lang, outputs=voice)
+        btn_prev.click(on_preview, inputs=[lang, voice], outputs=preview)
+        btn_run.click(on_run, inputs=[files, lang, voice, duration, use_qa],
+                      outputs=[prog, log, video, files_out, table, notes, job_path])
+        btn_revoice.click(on_revoice, inputs=[job_path, table], outputs=[video, files_out, table])
+    return demo
+
+
+if __name__ == "__main__":
+    build_ui().queue().launch(server_name="127.0.0.1", server_port=7860, inbrowser=True)

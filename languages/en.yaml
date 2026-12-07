@@ -1,0 +1,14 @@
+code: en
+name: "English"
+agy_name: "English"
+count_unit: word                     # đếm từ
+max_rate: 3.0
+sub_max_chars: 36
+line_break: space
+fonts:
+  title: { file: Anton-Regular.ttf, family: "Anton" }
+  subtitle: { file: BeVietnamPro-Bold.ttf, family: "Be Vietnam Pro Bold" }
+sample_text: "Hi everyone, today we're looking at an unbelievable moment on the road."
+voices:
+  - { id: en_male, file: voices/en/male.pt, label: "Male (en)" }
+  - { id: en_female, file: voices/en/female.pt, label: "Female (en)" }

@@ -1,0 +1,33 @@
+# Cấu hình ShortsForge. Sửa file này rồi khởi động lại app.
+
+jobs_dir: jobs                 # nơi lưu mỗi lần làm video (job)
+
+agy:
+  command: agy                 # đường dẫn tới agy nếu không có trong PATH, ví dụ C:/Users/ban/AppData/Local/agy/agy.exe
+  model: ""                    # để trống = model mặc định của agy. Xem tên bằng lệnh: agy models
+  print_timeout: 40m           # giới hạn thời gian của một lần agy -p
+  run_timeout_sec: 2700        # tool tự dừng agy nếu chạy quá thời gian này (giây)
+  skip_permissions: true       # cho agy tự chạy ffmpeg/python trong thư mục job mà không hỏi
+  retries: 2                   # số lần gửi agy sửa khi kết quả sai
+  extra_args: []               # tham số thêm cho agy, ví dụ ["--sandbox"]
+
+tts:
+  model: k2-fsa/OmniVoice      # mặc định cho mọi ngôn ngữ; languages/<code>.yaml có thể ghi đè bằng tts_model
+  device: cuda:0
+  dtype: float16
+  num_step: 32                 # 16 = nhanh hơn, chất lượng thấp hơn một chút
+  fill_ratio: 0.96             # câu đọc dài bằng 96% ô thời gian, chừa khoảng nghỉ ngắn
+
+mix:
+  duck_threshold: 0.03         # độ nhạy hạ tiếng gốc khi có lời đọc
+  duck_ratio: 8
+  duck_attack_ms: 20
+  duck_release_ms: 400
+  voice_gain_db: 0
+  bgm_gain_db: -22
+  loudness_lufs: -14
+  audio_bitrate: 192k
+
+qa:
+  enabled: true                # cho agy xem lại bản cuối
+  max_rounds: 2                # số vòng sửa tối đa
