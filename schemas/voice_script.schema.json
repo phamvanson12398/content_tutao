@@ -2,38 +2,93 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "voice_script.json - lời đọc có mốc thời gian theo video đã dựng",
   "type": "object",
-  "required": ["lang", "video", "duration", "lines"],
+  "required": [
+    "lang",
+    "video",
+    "duration",
+    "lines"
+  ],
   "properties": {
-    "lang": { "type": "string", "description": "Mã ngôn ngữ, ví dụ vi, ko" },
-    "video": { "type": "string", "description": "Luôn là out/video_novoice.mp4" },
-    "duration": { "type": "number", "exclusiveMinimum": 0, "description": "Độ dài video đã dựng, giây" },
+    "lang": {
+      "type": "string",
+      "description": "Mã ngôn ngữ, ví dụ vi, ko"
+    },
+    "video": {
+      "type": "string",
+      "description": "Luôn là out/video_novoice.mp4"
+    },
+    "duration": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Độ dài video đã dựng, giây"
+    },
     "lines": {
       "type": "array",
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["id", "t", "text"],
+        "required": [
+          "id",
+          "t",
+          "text"
+        ],
         "properties": {
-          "id": { "type": "integer", "minimum": 1 },
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
           "t": {
-            "type": "array", "minItems": 2, "maxItems": 2,
-            "items": { "type": "number", "minimum": 0 },
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": 0
+            },
             "description": "[bắt đầu, kết thúc] tính bằng giây trên video đã dựng"
           },
-          "text": { "type": "string", "minLength": 1 },
-          "voice": { "type": "boolean", "default": true, "description": "false = chỉ hiện chữ, không đọc" },
-          "segment": { "type": "integer", "minimum": 1, "description": "Thuộc câu chuyện số mấy" }
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "voice": {
+            "type": "boolean",
+            "default": true,
+            "description": "false = chỉ hiện chữ, không đọc"
+          },
+          "segment": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Thuộc câu chuyện số mấy"
+          }
         },
         "additionalProperties": false
       }
     },
     "music": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "properties": {
-        "file": { "type": "string" },
-        "gain_db": { "type": "number" }
+        "file": {
+          "type": "string"
+        },
+        "gain_db": {
+          "type": "number"
+        }
       },
-      "required": ["file"]
+      "required": [
+        "file"
+      ]
+    },
+    "voice_design": {
+      "type": "string",
+      "description": "Mô tả giọng dẫn chuyện do AI chọn theo nội dung, ví dụ \"male, middle-aged, low pitch\". Chỉ dùng các từ trong STYLE.md mục 8."
+    },
+    "voice_design_reason": {
+      "type": "string",
+      "description": "Vì sao chọn giọng này (tiếng Việt, một câu)"
     }
   },
   "additionalProperties": false

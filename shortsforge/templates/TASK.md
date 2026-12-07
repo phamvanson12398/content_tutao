@@ -11,6 +11,7 @@ $clip_list
 - **Font** (đã có sẵn trong `fonts/`):
   - Tiêu đề: `fonts/$title_font_file` (family: `$title_font_family`)
   - Phụ đề: `fonts/$sub_font_file` (family: `$sub_font_family`)
+- **Giọng đọc:** $voice_rule
 - **Giới hạn tốc độ lời đọc:** $max_rate $unit_label/giây. Phụ đề tối đa $sub_max_chars ký tự/dòng, ngắt dòng kiểu `$line_break`.
 
 ## Các bước
@@ -24,7 +25,7 @@ $clip_list
 ## Bắt buộc phải tạo đủ 3 file
 1. `out/video_novoice.mp4`: video đã dựng, chưa có lời đọc (`STYLE.md` mục 9).
 2. `out/voice_script.json`: đúng `schemas/voice_script.schema.json`, `"lang": "$lang_code"`,
-   `"video": "out/video_novoice.mp4"`, `"duration"` = độ dài thật của video đã dựng.
+   `"video": "out/video_novoice.mp4"`, `"duration"` = độ dài thật của video đã dựng.$voice_fields
 3. `out/edit_notes.json`: đúng `schemas/edit_notes.schema.json`, gồm các câu chuyện, mốc thời gian,
    `duration_reason` (tiếng Việt), `thumbnail_t` (giây có hình đẹp nhất để làm ảnh bìa), và
    `publish` (tiêu đề đăng bài, caption, hashtag bằng $lang_agy_name).

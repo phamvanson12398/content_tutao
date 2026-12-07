@@ -50,6 +50,26 @@ def test_full_pipeline_with_fake_agy(settings, clip):
     assert (job.tts_dir / "001.wav").exists() and not (job.tts_dir / "002.wav").exists()  # câu voice=false không đọc
 
 
+def test_auto_voice_uses_design_chosen_by_agy(settings, clip):
+    from shortsforge.tts import FakeEngine
+
+    events = []
+    res = run_pipeline([clip], "vi", "auto", None, settings, qa=False,
+                       progress=lambda s, st, m: events.append((s, st, m)))
+    job = Job(res["job"])
+    assert "Tự chọn" in (job.path / "TASK.md").read_text(encoding="utf-8")
+    assert (job.tts_dir / "voice.pt").exists()
+    assert FakeEngine.designed == ["male, middle-aged, low pitch"]
+    assert any(s == 3 and "Giọng AI chọn: male, middle-aged, low pitch" in m for s, st, m in events)
+
+
+def test_auto_voice_missing_design_goes_to_fix(settings, clip, monkeypatch):
+    monkeypatch.setenv("FAKE_AGY_MODE", "no_design")
+    res = run_pipeline([clip], "vi", "auto", None, settings, qa=False)
+    fix = (Job(res["job"]).path / "FIX.md").read_text(encoding="utf-8")
+    assert "thiếu `voice_design`" in fix
+
+
 def test_agy_retry_on_too_fast_line(settings, clip, monkeypatch):
     monkeypatch.setenv("FAKE_AGY_MODE", "too_fast")
     res = run_pipeline([clip], "vi", None, 60, settings, qa=False)

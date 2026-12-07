@@ -83,7 +83,8 @@ def main():
     r = sub.add_parser("run", help="tạo video từ clip")
     r.add_argument("clips", nargs="+")
     r.add_argument("--lang", default="vi", help="mã ngôn ngữ: " + ", ".join(l.code for l in list_langs()))
-    r.add_argument("--voice", default=None, help="id giọng trong languages/<lang>.yaml (mặc định: giọng đầu tiên)")
+    r.add_argument("--voice", default="auto",
+                   help="id giọng trong languages/<lang>.yaml, hoặc auto (mặc định: AI chọn giọng theo nội dung)")
     r.add_argument("--max-sec", type=int, default=None, help="thời lượng tối đa; bỏ trống = AI tự quyết")
     r.add_argument("--bgm", default=None, help="file nhạc nền (tuỳ chọn)")
     r.add_argument("--no-qa", action="store_true", help="bỏ bước agy xem lại bản cuối")

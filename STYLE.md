@@ -123,6 +123,18 @@ Phụ đề tối đa 2 dòng. Số ký tự mỗi dòng không vượt `sub_max
   (ví dụ tiếng Việt 4,5 âm tiết/giây). Ô càng dài thì câu càng có thể dài. Không nhồi chữ.
 - Thoại cảm xúc, bong bóng thoại, câu châm biếm, chữ tượng thanh: nếu ghi vào file thì để
   `"voice": false` (chỉ hiện chữ, không đọc).
+- **Chọn giọng dẫn chuyện** (khi `TASK.md` yêu cầu): ghi `"voice_design"` và `"voice_design_reason"`
+  vào `voice_script.json`. Chọn theo **không khí chung** của video và người xem mục tiêu, giống người
+  dẫn của kênh tổng hợp camera hành trình:
+  - Kịch tính, tai nạn, cảnh báo: giọng trầm, chững chạc (ví dụ `male, middle-aged, low pitch`).
+  - Hài hước, nhẹ nhàng, nhiều tình huống vui: giọng trẻ, sáng (ví dụ `female, young adult, moderate pitch`).
+  - Cảm động, bài học: giọng ấm, chậm (ví dụ `male, elderly, low pitch` hoặc `female, middle-aged, low pitch`).
+  Chỉ dùng các từ sau, cách nhau bằng dấu phẩy, mỗi nhóm tối đa một từ:
+  giới tính `male`, `female`; tuổi `child`, `teenager`, `young adult`, `middle-aged`, `elderly`;
+  cao độ `very low pitch`, `low pitch`, `moderate pitch`, `high pitch`, `very high pitch`;
+  kiểu `whisper` (hầu như không dùng); giọng vùng (chỉ khi video tiếng Anh) `american accent`,
+  `british accent`, `australian accent`, `canadian accent`, `indian accent`.
+  Không viết từ nào khác (không "ấm", "hào hứng"...). Nên có đủ giới tính, tuổi, cao độ.
 - **Không** tự thêm nhạc nền hay lời đọc vào `video_novoice.mp4`. Giữ nguyên tiếng gốc của clip,
   kể cả đoạn phát lại chậm (âm thanh đoạn đó có thể tắt).
 

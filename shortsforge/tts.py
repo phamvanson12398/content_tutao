@@ -218,29 +218,20 @@ def model_for(lang: Lang, settings: dict) -> str:
     return lang.tts_model or settings["tts"]["model"]
 
 
-def ensure_voice(lang: Lang, voice_id: str | None, settings: dict) -> Path:
-    """Trả về file giọng (.pt) để đọc. Giọng có mô tả (design) mà chưa có file thì tạo ngay.
+def lock_design(lang: Lang, design: str, path: Path, settings: dict, seed: int = 0) -> Path:
+    """Đọc câu mẫu theo mô tả giọng một lần rồi khoá thành file .pt.
 
-    Mỗi lần OmniVoice đọc theo mô tả, nó có thể ra một người khác. Vì vậy tool đọc câu mẫu một lần
-    bằng mô tả, rồi khoá giọng đó lại thành file .pt: mọi câu sau đều cùng một người đọc.
-    Đổi mô tả trong languages/<code>.yaml thì giọng được tạo lại.
+    Mỗi lần OmniVoice đọc theo mô tả, nó có thể ra một người khác. Khoá lại thì mọi câu sau đều cùng
+    một người đọc. Mô tả (hoặc model) đổi thì tạo lại.
     """
-    voice = lang.voice(voice_id)
-    path = lang.voice_path(voice["id"])
-    design = voice.get("design")
-    if not design:
-        if not path.exists():
-            raise TTSError(f"Chưa có giọng {voice['id']}. Tạo ở tab Tạo giọng đọc (từ mô tả hoặc file mẫu).")
-        return path
     design = normalize_design(design)
     stamp = path.with_suffix(".design.txt")
     model_id = model_for(lang, settings)
-    key = f"{design}|seed={voice.get('seed', 0)}|{model_id}"
+    key = f"{design}|seed={seed}|{model_id}"
     if path.exists() and stamp.exists() and stamp.read_text(encoding="utf-8").strip() == key:
         return path
     engine = get_engine(settings)
-    audio = trim_silence(engine.design(lang.sample_text, design, model_id, language=lang.code,
-                                       seed=int(voice.get("seed", 0))))
+    audio = trim_silence(engine.design(lang.sample_text, design, model_id, language=lang.code, seed=seed))
     ref = path.with_suffix(".ref.wav")
     ref.parent.mkdir(parents=True, exist_ok=True)
     sf.write(ref, audio, SR)
@@ -249,12 +240,34 @@ def ensure_voice(lang: Lang, voice_id: str | None, settings: dict) -> Path:
     return path
 
 
+def ensure_voice(lang: Lang, voice_id: str | None, settings: dict) -> Path:
+    """Trả về file giọng (.pt) để đọc. Giọng có mô tả (design) mà chưa có file thì tạo ngay."""
+    voice = lang.voice(voice_id)
+    path = lang.voice_path(voice["id"])
+    if voice.get("design"):
+        return lock_design(lang, voice["design"], path, settings, seed=int(voice.get("seed", 0)))
+    if not path.exists():
+        raise TTSError(f"Chưa có giọng {voice['id']}. Tạo ở tab Tạo giọng đọc (từ mô tả hoặc file mẫu).")
+    return path
+
+
+def job_voice(job, script: dict, settings: dict) -> Path:
+    """Giọng của job: giọng đã chọn, hoặc giọng AI mô tả trong voice_script.json (voice_id = auto)."""
+    if job.config.voice_id != "auto":
+        return ensure_voice(job.lang, job.config.voice_id, settings)
+    design = script.get("voice_design")
+    if not design:
+        raise TTSError("agy chưa chọn giọng (thiếu voice_design trong voice_script.json).")
+    return lock_design(job.lang, design, job.tts_dir / "voice.pt", settings)
+
+
 def synth_lines(job, script: dict, settings: dict, only_ids: set[int] | None = None,
                 progress: Callable[[int, int, str], None] | None = None) -> dict[int, float]:
     """Đọc các câu có voice=true. Trả về {id: độ dài giây}."""
     lang = job.lang
     engine = get_engine(settings)
-    voice_path = ensure_voice(lang, job.config.voice_id, settings)
+    job.tts_dir.mkdir(exist_ok=True)
+    voice_path = job_voice(job, script, settings)
     model_id = model_for(lang, settings)
     fill = float(settings["tts"]["fill_ratio"])
     job.tts_dir.mkdir(exist_ok=True)
@@ -277,8 +290,10 @@ def synth_lines(job, script: dict, settings: dict, only_ids: set[int] | None = N
     return lengths
 
 
-def preview_voice(lang: Lang, voice_id: str | None, settings: dict, out: Path) -> Path:
-    voice_path = ensure_voice(lang, voice_id, settings)
+def preview_voice(lang: Lang, voice_id: str | None, settings: dict, out: Path,
+                  voice_path: Path | None = None) -> Path:
+    """Đọc câu mẫu bằng giọng đã chọn, hoặc bằng file giọng cho sẵn (giọng AI đã chọn cho một job)."""
+    voice_path = voice_path or ensure_voice(lang, voice_id, settings)
     audio = get_engine(settings).say(lang.sample_text, voice_path, model_for(lang, settings), language=lang.code)
     sf.write(out, trim_silence(audio), SR)
     return out

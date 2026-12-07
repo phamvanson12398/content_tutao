@@ -12,11 +12,13 @@ from shortsforge.config import ROOT, load_settings
 from shortsforge.jobs import Job
 from shortsforge.lang import list_langs, load_lang, reading_rate
 from shortsforge.pipeline import STATIONS, run_pipeline, update_script_and_revoice
-from shortsforge.tts import DESIGN_GROUPS, DESIGN_LABELS, preview_voice
+from shortsforge.tts import DESIGN_GROUPS, DESIGN_LABELS, job_voice, preview_voice
 from shortsforge.voices import create_designed_voice, create_voice
 
 SETTINGS = load_settings()
 LANGS = {l.code: l for l in list_langs()}
+AUTO_VOICE = "auto"
+AUTO_LABEL = "Tự động (AI chọn giọng theo nội dung video)"
 MODE_DESIGN = "Từ mô tả (không cần file mẫu)"
 MODE_CLONE = "Từ file giọng mẫu"
 
@@ -46,8 +48,8 @@ def voice_choices(code: str):
         if v.get("design"):
             return f'{v["label"]} · {v["design"]}'
         return v["label"] + ("" if lang.voice_path(v["id"]).exists() else " (chưa tạo)")
-    choices = [(name(v), v["id"]) for v in lang.voices]
-    return gr.update(choices=choices, value=choices[0][1] if choices else None)
+    choices = [(AUTO_LABEL, AUTO_VOICE)] + [(name(v), v["id"]) for v in lang.voices]
+    return gr.update(choices=choices, value=AUTO_VOICE)
 
 
 def render_progress(state: dict) -> str:
@@ -156,12 +158,23 @@ def on_revoice(job_path, table):
     return str(out), outputs(job), script_table(job)
 
 
-def on_preview(lang_code, voice_id):
+def on_preview(lang_code, voice_id, job_path=""):
     lang = load_lang(lang_code)
+    job = script = None
+    if voice_id == AUTO_VOICE:
+        try:
+            job = Job(Path(job_path))
+            script = job.load_json("voice_script.json")
+        except Exception:
+            script = None
+        if not script or not script.get("voice_design") or job.config.lang != lang_code:
+            gr.Info("Giọng sẽ do AI chọn khi làm video. Làm xong video thì bấm Nghe thử để nghe giọng đã chọn.")
+            return None
     tmp = Path(SETTINGS["jobs_dir"]) / f"_preview_{lang_code}_{voice_id}.wav"
     tmp.parent.mkdir(parents=True, exist_ok=True)
     try:
-        return str(preview_voice(lang, voice_id, SETTINGS, tmp))
+        path = job_voice(job, script, SETTINGS) if script else None
+        return str(preview_voice(lang, voice_id, SETTINGS, tmp, voice_path=path))
     except Exception as e:
         raise report_error("Nghe thử giọng", e) from e
 
@@ -261,7 +274,7 @@ def build_ui() -> gr.Blocks:
 
         demo.load(voice_choices, inputs=lang, outputs=voice)
         lang.change(voice_choices, inputs=lang, outputs=voice)
-        btn_prev.click(on_preview, inputs=[lang, voice], outputs=preview)
+        btn_prev.click(on_preview, inputs=[lang, voice, job_path], outputs=preview)
         btn_run.click(on_run, inputs=[files, lang, voice, duration, use_qa],
                       outputs=[prog, log, video, files_out, table, notes, job_path])
         btn_revoice.click(on_revoice, inputs=[job_path, table], outputs=[video, files_out, table])

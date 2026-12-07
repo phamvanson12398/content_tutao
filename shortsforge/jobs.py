@@ -12,6 +12,8 @@ from .config import FONT_DIR, LANG_DIR, SCHEMA_DIR, STYLE_FILE, TEMPLATE_DIR
 from .lang import Lang, load_lang
 from .media import probe
 
+AUTO_VOICE = "auto"  # giọng đọc do AI chọn theo nội dung video
+
 
 @dataclass
 class JobConfig:
@@ -96,7 +98,8 @@ def create_job(jobs_dir: Path, clips: list[Path], lang_code: str, voice_id: str 
     if not clips:
         raise ValueError("Chưa có clip nào.")
     lang = load_lang(lang_code)
-    lang.voice(voice_id)  # kiểm tra giọng có tồn tại
+    if voice_id != AUTO_VOICE:
+        lang.voice(voice_id)  # kiểm tra giọng có tồn tại
 
     job_id = datetime.now().strftime("%Y%m%d-%H%M%S")
     path = Path(jobs_dir) / job_id
@@ -147,6 +150,10 @@ def create_job(jobs_dir: Path, clips: list[Path], lang_code: str, voice_id: str 
         sub_font_file=lang.font_file("subtitle"), sub_font_family=lang.font_family("subtitle"),
         max_rate=lang.max_rate, unit_label=lang.unit_label,
         sub_max_chars=lang.sub_max_chars, line_break=lang.line_break,
+        voice_rule=("**Tự chọn.** Xem nội dung rồi chọn giọng dẫn chuyện hợp nhất theo `STYLE.md` mục 8."
+                    if voice_id == AUTO_VOICE else "Đã chọn sẵn, không cần ghi `voice_design`."),
+        voice_fields=("\n   Thêm `\"voice_design\"` (mô tả giọng, chỉ dùng từ trong `STYLE.md` mục 8) và "
+                      "`\"voice_design_reason\"` (tiếng Việt)." if voice_id == AUTO_VOICE else ""),
     )
     job.log(f"Tạo job: {len(names)} clip, ngôn ngữ {lang.code}, giọng {voice_id}, thời lượng {max_sec or 'tự động'}")
     return job

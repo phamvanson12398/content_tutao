@@ -9,6 +9,9 @@ from jsonschema import Draft202012Validator
 from .config import SCHEMA_DIR
 from .lang import Lang, count_units, spoken_text
 from .media import MediaError, probe
+from .tts import TTSError, normalize_design
+
+AUTO_VOICE = "auto"  # giống jobs.AUTO_VOICE (tránh import vòng)
 
 OVERLAP_TOL = 0.05
 END_TOL = 0.5
@@ -75,6 +78,17 @@ def check_voice_lines(script: dict, lang: Lang, video_duration: float | None) ->
     return problems
 
 
+def check_voice_design(script: dict) -> list[str]:
+    design = (script.get("voice_design") or "").strip()
+    if not design:
+        return ["voice_script.json: thiếu `voice_design` (mô tả giọng dẫn chuyện, xem `STYLE.md` mục 8)."]
+    try:
+        normalize_design(design)
+    except TTSError as e:
+        return [f"voice_script.json: `voice_design` sai. {e}"]
+    return []
+
+
 def check_edit_outputs(job) -> list[str]:
     problems: list[str] = []
     out: Path = job.out
@@ -108,6 +122,8 @@ def check_edit_outputs(job) -> list[str]:
                 problems.append(f"voice_script.json: `duration` ({script['duration']}) khác độ dài thật của video "
                                 f"({duration:.2f}s).")
             problems += check_voice_lines(script, lang, duration)
+            if job.config.voice_id == AUTO_VOICE:
+                problems += check_voice_design(script)
 
     notes = _load(out / "edit_notes.json", "out/edit_notes.json", problems)
     if notes is not None:

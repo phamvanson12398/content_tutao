@@ -68,7 +68,13 @@ def agy_edit(job: Job, settings: dict, progress: Progress = _noop) -> dict:
     progress(2, "ok", f"{len(notes['segments'])} câu chuyện")
     script = job.load_json("voice_script.json")
     voiced = sum(1 for l in script["lines"] if l.get("voice", True))
-    progress(3, "ok", f"{voiced} câu lời đọc")
+    msg = f"{voiced} câu lời đọc"
+    if job.config.voice_id == "auto":
+        msg += f". Giọng AI chọn: {script['voice_design']}"
+        if script.get("voice_design_reason"):
+            msg += f" ({script['voice_design_reason']})"
+        job.log(msg)
+    progress(3, "ok", msg)
     progress(4, "ok", f"{notes['duration']:.0f} giây. {notes['duration_reason']}")
     return script
 

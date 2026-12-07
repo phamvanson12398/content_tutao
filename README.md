@@ -34,7 +34,12 @@ Muốn đăng nhập agy lại thì xoá file `.agy_login_ok` rồi chạy lại
 
 ## Dùng
 
-**Giọng đọc:** mỗi ngôn ngữ có sẵn giọng **Nam** và **Nữ** tạo từ **mô tả giọng** của OmniVoice,
+**Giọng đọc:** mặc định là **Tự động**: agy xem video rồi tự viết **mô tả giọng** hợp nội dung
+(ví dụ video kịch tính thì `male, middle-aged, low pitch`, video hài thì `female, young adult, moderate pitch`).
+Giọng AI chọn hiện ở trạm 3. Làm xong video, bấm *Nghe thử* để nghe lại giọng đó.
+Luật chọn giọng nằm ở `STYLE.md` mục 8, sửa được.
+
+Muốn tự chọn thì mỗi ngôn ngữ cũng có sẵn giọng **Nam** và **Nữ** tạo từ **mô tả giọng** của OmniVoice,
 nên không cần file giọng mẫu. Lần đầu dùng một giọng (bấm *Nghe thử* hoặc làm video), tool đọc câu mẫu
 theo mô tả rồi **khoá giọng đó lại** (file `voices/<lang>/*.pt`), để mọi câu trong video cùng một người đọc.
 
@@ -49,7 +54,7 @@ Cũng có thể sửa thẳng `design` trong `languages/<lang>.yaml`, ví dụ `
 
 **Làm video** ở tab **Làm video**:
 1. Kéo thả một hoặc nhiều clip.
-2. Chọn **ngôn ngữ video** (Tiếng Việt, 한국어, English, 日本語, 中文) và **giọng đọc** (bấm *Nghe thử*).
+2. Chọn **ngôn ngữ video** (Tiếng Việt, 한국어, English, 日本語, 中文). **Giọng đọc** để *Tự động* hoặc chọn giọng có sẵn.
 3. **Thời lượng**: để *Tự động* thì agy tự quyết theo nội dung, hoặc chọn mức tối đa.
 4. Bấm **Tạo video**. Theo dõi 8 trạm. Xem output của agy trong *Nhật ký agy*.
 5. Xong thì xem video, tải MP4, ảnh bìa, caption.

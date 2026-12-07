@@ -30,7 +30,7 @@ def make_video():
         "-c:a", "aac", "-ac", "2", "-shortest", str(out / "video_novoice.mp4")], check=True)
 
 
-def write_script(fast: bool):
+def write_script(fast: bool, design: bool = True):
     lang = json.loads(json.dumps(__import__("yaml").safe_load(open("lang.yaml", encoding="utf-8"))))["code"]
     first = ("Tài xế này đang chạy vào con đường ven sông để đi câu cá và gặp chuyện không ngờ tới"
              if fast else "Tài xế này đang chạy vào con đường ven sông")
@@ -42,6 +42,9 @@ def write_script(fast: bool):
             {"id": 3, "t": [3.5, 5.6], "text": "Một sợi dây câu chắn ngang đường", "segment": 1},
         ],
     }
+    if design:
+        script["voice_design"] = "male, middle-aged, low pitch"
+        script["voice_design_reason"] = "Video kịch tính, hợp giọng nam trầm."
     (out / "voice_script.json").write_text(json.dumps(script, ensure_ascii=False, indent=2), encoding="utf-8")
     notes = {
         "lang": lang, "duration": DUR, "duration_reason": "Clip ngắn, giữ trọn mạch truyện.",
@@ -57,7 +60,8 @@ def write_script(fast: bool):
 
 if "TASK.md" in prompt:
     make_video()
-    write_script(fast=os.environ.get("FAKE_AGY_MODE") == "too_fast")
+    mode = os.environ.get("FAKE_AGY_MODE")
+    write_script(fast=mode == "too_fast", design=mode != "no_design")
     (out / "DONE").touch()
 elif "FIX.md" in prompt:
     assert Path("FIX.md").exists()
