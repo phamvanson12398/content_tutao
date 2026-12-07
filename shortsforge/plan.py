@@ -5,8 +5,8 @@ from dataclasses import dataclass
 
 REPLAY_SPEED = 0.6
 EMPHASIS = ("circle", "arrow", "zoom")
-DIALOGUE = ("chat", "bubble", "speaker")
-TEXT_TYPES = ("narration", "shout", "bubble", "chat", "speaker", "aside", "sfx")
+DIALOGUE = ("chat", "bubble", "speaker", "offscreen")
+TEXT_TYPES = ("narration", "shout", "bubble", "chat", "speaker", "aside", "sfx", "offscreen")
 VISUAL_IN_REPLAY = ("circle", "arrow", "zoom", "blur", "meme")  # lặp lại trong đoạn phát chậm
 TOL = 0.05
 
@@ -156,11 +156,10 @@ def _num(x) -> str:
     return f"{x:.2f}".rstrip("0").rstrip(".")
 
 
-def _check_chat(label: str, it: dict, a: float, b: float) -> list[str]:
-    msgs = it["messages"]
+def _check_chat(label: str, msgs: list[dict], a: float, b: float, entrance: bool = False) -> list[str]:
     if any(m.get("at") is None for m in msgs):
-        return [f"{label}: mỗi tin nhắn cần `at` = giây người trong clip nói câu đó (nghe tiếng gốc, xem "
-                "work/transcripts nếu có), để tin hiện đúng lúc."]
+        return [f"{label}: mỗi câu cần `at` = giây người đó nói câu này (nghe tiếng gốc, xem "
+                "work/transcripts nếu có), để chữ hiện đúng lúc."]
     ats = [float(m["at"]) for m in msgs]
     out = []
     if any(x2 <= x1 for x1, x2 in zip(ats, ats[1:])):
@@ -168,7 +167,9 @@ def _check_chat(label: str, it: dict, a: float, b: float) -> list[str]:
     if ats[0] < a - TOL or ats[-1] > b - 1.0 + TOL:
         out.append(f"{label}: `at` của tin nhắn phải nằm trong `t` = [{_num(a)}, {_num(b)}] và tin cuối hiện "
                    "ít nhất 1 giây trước khi ô chat tắt.")
-    if ats[0] - a > 0.6:
+    if entrance and ats[0] - a < 0.8:
+        out.append(f"{label}: cho hình bóng hiện to một mình khoảng 1–2 giây: câu đầu `at` ≥ {_num(a + 1)}.")
+    if ats[0] - a > (2.5 if entrance else 0.6):
         out.append(f"{label}: ô chat bắt đầu {_num(a)}s nhưng tin đầu {_num(ats[0])}s. Cho `t` bắt đầu đúng lúc tin "
                    "đầu (người bắt đầu nói).")
     if b - ats[-1] > 4.0:
@@ -253,7 +254,8 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
         per_seg[sid][kind] = per_seg[sid].get(kind, 0) + 1
         need = {"narration": ["text"], "shout": ["text"], "aside": ["text", "at"], "sfx": ["text"],
                 "bubble": ["text", "at"], "speaker": ["name", "text"], "chat": ["messages"],
-                "circle": ["at"], "arrow": ["to"], "zoom": ["box"], "meme": ["sticker"], "blur": ["box"]}
+                "circle": ["at"], "arrow": ["to"], "zoom": ["box"], "meme": ["sticker"], "blur": [],
+                "offscreen": ["who", "lines"]}
         miss = [k for k in need[kind] if not it.get(k)]
         if miss:
             problems.append(f"{label}: thiếu {', '.join('`' + m + '`' for m in miss)}.")
@@ -268,10 +270,16 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
         if kind in EMPHASIS:
             emphasis[sid].append((fz or 0, a, b, kind))
         if kind == "chat" and it.get("messages"):
-            problems += _check_chat(label, it, a, b)
+            problems += _check_chat(label, it["messages"], a, b)
+        if kind == "offscreen" and it.get("lines"):
+            problems += _check_chat(label, it["lines"], a, b, entrance=True)
+        if kind == "offscreen" and it.get("who"):
+            from .silhouette import known as known_who
+            if not known_who(it["who"]):
+                problems.append(f"{label}: không có hình bóng `{it['who']}`. Chọn trong danh sách ở TASK.md.")
         if kind == "narration" and it.get("voice", True):
             voiced.setdefault((sid, fz or 0), []).append((a, b))
-        if kind == "chat":
+        if kind in ("chat", "offscreen"):
             chats.setdefault((sid, fz or 0), []).append((label, a, b))
         if kind == "narration" and not fz:
             cuts = [f["at"] for f in seg.get("freezes") or []]
@@ -288,7 +296,7 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
         for label, a, b in lst:
             for na, nb in voiced.get(key, []):
                 if min(b, nb) - max(a, na) > 0.5:
-                    problems.append(f"{label}: ô chat [{_num(a)}, {_num(b)}] trùng lời dẫn có đọc [{_num(na)}, {_num(nb)}]. "
+                    problems.append(f"{label}: lời thoại [{_num(a)}, {_num(b)}] trùng lời dẫn có đọc [{_num(na)}, {_num(nb)}]. "
                                     "Ô chat hiện lúc người trong clip đang nói, khi đó lời dẫn phải im (dời lời dẫn "
                                     "sang trước/sau, hoặc đặt `\"voice\": false`).")
 

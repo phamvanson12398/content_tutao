@@ -90,7 +90,8 @@ def agy_plan(job: Job, settings: dict, progress: Progress = _noop) -> dict:
     progress(2, "ok", f"{len(plan['segments'])} câu chuyện")
     msg = (f"{counts.get('narration', 0)} lời dẫn, "
            f"{sum(counts.get(k, 0) for k in ('circle', 'arrow', 'zoom'))} phân tích, "
-           f"{counts.get('meme', 0)} meme, {counts.get('chat', 0) + counts.get('bubble', 0)} ô chat/bong bóng")
+           f"{counts.get('meme', 0)} meme, {counts.get('chat', 0) + counts.get('bubble', 0)} ô chat/bong bóng"
+           + (f", {counts['offscreen']} cảnh tái hiện cuộc nói chuyện" if counts.get('offscreen') else ""))
     if job.config.voice_id == "auto":
         msg += f". Giọng AI chọn: {plan['voice_design']}"
         if plan.get("voice_design_reason"):

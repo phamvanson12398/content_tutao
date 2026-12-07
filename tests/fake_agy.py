@@ -51,6 +51,9 @@ def write_plan(mode: str | None):
         {"seg": 1, "freeze": 1, "t": [0.1, 2.9], "type": "narration", "text": "Dừng lại, nhìn sợi dây này"},
         {"seg": 1, "freeze": 1, "t": [0.2, 1.5], "type": "circle", "at": [0.5, 0.45], "r": 0.1, "dashed": True},
         {"seg": 1, "freeze": 1, "t": [1.5, 2.9], "type": "arrow", "from": [0.15, 0.85], "to": [0.45, 0.5]},
+        {"seg": 1, "t": [5.0, 7.9], "type": "blur"},
+        {"seg": 1, "t": [5.0, 7.9], "type": "offscreen", "who": "police",
+         "lines": [{"text": "Vụ này thì kiện dân sự nhé", "at": 6.2}]},
         {"seg": 1, "t": [0.0, 3.0], "type": "blur", "box": [0.1, 0.6, 0.15, 0.08], "box_end": [0.2, 0.62, 0.15, 0.08]},
     ]
     if mode == "no_meme":

@@ -12,6 +12,7 @@ from .config import FONT_DIR, LANG_DIR, SCHEMA_DIR, STYLE_FILE, TEMPLATE_DIR
 from .lang import Lang, load_lang
 from .frames import grid_frames
 from .media import probe
+from .silhouette import catalog_markdown as silhouette_list
 from .stickers import catalog_markdown
 
 AUTO_VOICE = "auto"  # giọng đọc do AI chọn theo nội dung video
@@ -171,6 +172,7 @@ def create_job(jobs_dir: Path, clips: list[Path], lang_code: str, voice_id: str 
         voice_example=('\n  "voice_design": "male, middle-aged, low pitch",\n  "voice_design_reason": "...",'
                        if voice_id == AUTO_VOICE else ""),
         meme_list=catalog_markdown(),
+        silhouette_list=silhouette_list(),
     )
     job.log(f"Tạo job: {len(names)} clip, ngôn ngữ {lang.code}, giọng {voice_id}, thời lượng {max_sec or 'tự động'}")
     return job

@@ -38,7 +38,7 @@ ngữ video. Không dịch máy từng chữ.
 | 5. Soi chi tiết | **Zoom** vào chi tiết + **khoanh nét đứt** ngay trong lúc zoom | "여기 보시면 … 보이시죠" → *Các bạn nhìn đây, thấy … đúng không?* |
 | 6. Chỉ điểm | **Mũi tên** ngắn chỉ vào vật hoặc điểm đích (chỗ xe định rẽ vào, chỗ va chạm) | "그러니까 … 여기로…" → *Tức là … chỗ này đây* |
 
-Sau đó mới tới phần đối thoại (thoại cảm xúc, bong bóng, ô chat) và kết luận / bài học.
+Sau đó mới tới phần đối thoại (thoại cảm xúc, bong bóng, ô chat, **cảnh tái hiện cuộc nói chuyện** ở mục 5.4) và kết luận / bài học.
 Ở câu chuyện hành động (xe tạt đầu): **mũi tên** chỉ vào chiếc xe sai ngay khi nó bắt đầu lấn, **zoom + khoanh** chiếc xe
 đó, thêm **lời tưởng tượng** cạnh xe (`aside`: "Xe gì thế này?", cảnh sát: "Dừng lại~").
 
@@ -136,6 +136,22 @@ giống các kênh tổng hợp camera hành trình:
   mỗi tin cách nhau 1,5–2,5 giây.
 - `pos: top` (mặc định) hoặc `bottom`. Chọn chỗ không che hành động chính.
 - Nội dung phải khớp chuyện thật trong clip (nghe tiếng gốc). Không bịa tình tiết sai sự thật về người thật.
+
+### 5.4 Cảnh tái hiện cuộc nói chuyện (`blur` cả khung + `bubble` + `offscreen`)
+Video mẫu (giây 52–70, chuyện dây câu) kể lại cuộc nói chuyện sau sự cố như một cảnh phim:
+1. **Nền mờ cả khung**: item `blur` **không có `box`** trong suốt cảnh (code tự làm mờ dần vào / ra). Hình vẫn
+   chạy (người đứng nói chuyện), chỉ mờ để chữ nổi lên và giấu mặt.
+2. **Người trong hình nói**: `bubble` đen có đuôi chỉ vào người nói (`at` = điểm trên đầu / vai người đó),
+   mỗi câu một `bubble` ~2–3 giây, nối nhau theo đúng thứ tự trong tiếng gốc.
+   Ví dụ: "Cần câu đổ xuống làm xước xe…" → "Cái này chắc phải đền…" → "Mình trao đổi số điện thoại nhé".
+3. **Người không có trong hình nói** (cảnh sát qua điện thoại, chủ xe ở xa…): item `offscreen`, `who` = hình bóng
+   (danh sách trong TASK.md). Hình bóng đen hiện **to giữa khung** khoảng 1–2 giây (lúc người đó xuất hiện), rồi
+   thu về góc trái dưới; từng câu (`lines`, mỗi câu có `at`) hiện chữ trắng viền đen bên cạnh.
+   Ví dụ cảnh sát: "Cảnh sát chỉ xử lý va chạm xe với xe," → "hoặc có người bị thương," → "còn vụ này thì kiện
+   dân sự nhé".
+4. Có thể quay lại `bubble` cho câu đáp của người trong hình ("Anh định kiện dân sự à?").
+- Lời thoại đã hiện bằng chữ thì **lời dẫn im** (không đặt `narration` có đọc trùng lúc).
+- Viết lại lời thoại tự nhiên bằng ngôn ngữ video, đúng nội dung tiếng gốc, ngắn (dưới 40 ký tự Latin mỗi câu).
 
 ## 6. Phân tích và hiệu ứng nhấn mạnh
 Đây là phần làm nên chất "phân tích" của video mẫu: chỉ cho người xem **thấy điều họ dễ bỏ lỡ** và

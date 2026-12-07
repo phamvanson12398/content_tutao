@@ -205,7 +205,8 @@
               "arrow",
               "zoom",
               "meme",
-              "blur"
+              "blur",
+              "offscreen"
             ]
           },
           "text": {
@@ -305,7 +306,8 @@
             "type": "boolean"
           },
           "box": {
-            "$ref": "#/$defs/box"
+            "$ref": "#/$defs/box",
+            "description": "zoom/blur: vùng [x, y, rộng, cao]. blur KHÔNG có box = làm mờ cả khung (nền cho cảnh tái hiện cuộc nói chuyện)"
           },
           "box_end": {
             "$ref": "#/$defs/box"
@@ -332,6 +334,34 @@
             "type": "integer",
             "minimum": 1,
             "description": "Item hiện trong lần dừng hình thứ mấy của câu chuyện; khi đó t tính bằng giây kể từ lúc dừng"
+          },
+          "who": {
+            "type": "string",
+            "description": "offscreen: hình bóng người không có trong hình (police, man, woman hoặc hình riêng trong TASK.md)"
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "text",
+                "at"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Giây (cùng hệ với t của item) lúc người đó nói câu này"
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "offscreen: lời người ngoài hình, hiện lần lượt"
           }
         },
         "additionalProperties": false

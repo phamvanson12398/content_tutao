@@ -13,6 +13,7 @@ import soundfile as sf
 from . import textdraw as td
 from .media import probe, require_ffmpeg
 from .plan import Piece, build_timeline, item_windows, total_duration
+from .silhouette import silhouette
 from .stickers import StickerError, load_emoji, load_sticker
 
 W_OUT, H_OUT, FPS, SR = 1080, 1920, 30, 48000
@@ -190,7 +191,7 @@ class Renderer:
         # làm mờ mặt người / biển số trên khung gốc
         blurred = False
         for t0, t1, idx, it, _ in active:
-            if it["type"] != "blur":
+            if it["type"] != "blur" or not it.get("box"):
                 continue
             box = it["box"]
             if it.get("box_end"):
@@ -215,6 +216,14 @@ class Renderer:
                 vx, vy, vw, vh = vx + (zx - vx) * e, vy + (zy - vy) * e, vw + (zw - vw) * e, vh + (zh - vh) * e
         crop = src[int(vy):int(vy + vh), int(vx):int(vx + vw)]
         video = cv2.resize(crop, (W_OUT, lay.vh), interpolation=cv2.INTER_AREA if vw > W_OUT else cv2.INTER_LINEAR)
+        # tái hiện cuộc nói chuyện: làm mờ cả khung (blur không có box, hoặc có người ngoài hình đang nói)
+        soft = [(t0, t1) for t0, t1, _, it, _ in active
+                if it["type"] == "offscreen" or (it["type"] == "blur" and not it.get("box"))]
+        if soft:
+            k = max(min((t_out - t0) / 0.3, (t1 - t_out) / 0.3, 1.0) for t0, t1 in soft)
+            small = cv2.resize(video, (W_OUT // 10, lay.vh // 10), interpolation=cv2.INTER_AREA)
+            fuzzy = cv2.GaussianBlur(cv2.resize(small, (W_OUT, lay.vh), interpolation=cv2.INTER_LINEAR), (0, 0), 4)
+            video = fuzzy if k >= 1 else cv2.addWeighted(video, 1 - k, fuzzy, k, 0)
 
         canvas = np.full((H_OUT, W_OUT, 3), 255, np.uint8)
         y0 = lay.y0
@@ -251,6 +260,12 @@ class Renderer:
         for t0, t1, idx, it, _ in active:
             if it["type"] == "meme":
                 self._draw_meme(box, it, t_out - t0)
+
+        # người ngoài hình (nằm dưới mọi chữ khác)
+        for t0, t1, idx, it, _ in active:
+            if it["type"] == "offscreen":
+                local = t_out - piece.out0 if it.get("freeze") else t_src
+                self._draw_offscreen(box, idx, it, local, t_out - t0, lay.vh)
 
         # chữ trong khung video
         bottom = lay.text_bottom
@@ -316,6 +331,40 @@ class Renderer:
         title = self._title(seg)
         td.blend(canvas, title, (W_OUT - title.shape[1]) // 2, max(16, y0 - 30 - title.shape[0]))
         return canvas
+
+    def _draw_offscreen(self, box: np.ndarray, idx: int, it: dict, local: float, age: float, vh: int) -> None:
+        """Người không có trong hình: hình bóng hiện to giữa khung, rồi thu về góc trái dưới,
+        lời nói hiện chữ trắng viền đen bên cạnh (đổi theo `at` của từng câu)."""
+        lines = it.get("lines") or []
+        first = lines[0]["at"] if lines else it["t"][1] + 1
+        big_h, small_h = int(vh * 0.78), int(vh * 0.42)
+        k = _smooth((local - (first - 0.35)) / 0.35) if lines else 0.0
+        h = int(big_h + (small_h - big_h) * k)
+        key = ("sil", it.get("who", "man"), h // 4)
+        sil = self.cache.get(key)
+        if sil is None:
+            sil = self.cache[key] = silhouette(it.get("who", "man"), max(8, h // 4 * 4))
+        if age < 0.3:
+            sil = self._pop(sil, age, 0.6, 0.3)
+        bx, by = (W_OUT - sil.shape[1]) // 2, (vh - sil.shape[0]) // 2
+        sx, sy = -int(sil.shape[1] * 0.08), vh - sil.shape[0]
+        td.blend(box, sil, int(bx + (sx - bx) * k), int(by + (sy - by) * k))
+        if k < 1:
+            return
+        cur = [n for n, ln in enumerate(lines) if ln["at"] <= local + 1e-6]
+        if not cur:
+            return
+        n = cur[-1]
+        tkey = ("offline", idx, n)
+        img = self.cache.get(tkey)
+        if img is None:
+            f = td.font(str(self.f_title), 50)
+            x0 = int(sil.shape[1] * 0.92)
+            rows = td.wrap(lines[n]["text"], f, W_OUT - x0 - MARGIN, 0, self.mode)[:3]
+            img = self.cache[tkey] = td.text_image(rows, f, fill=td.WHITE, stroke=6, stroke_fill=td.BLACK, align="left")
+        x = int(sil.shape[1] * 0.92)
+        y = vh - int(sil.shape[0] * 0.62) - img.shape[0] // 2
+        td.blend(box, self._pop(img, local - lines[n]["at"], 0.85, 0.15), min(x, W_OUT - MARGIN - img.shape[1]), y)
 
     def _pop(self, img: np.ndarray, t: float, start: float, dur: float) -> np.ndarray:
         if t >= dur:

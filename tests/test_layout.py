@@ -58,3 +58,22 @@ def test_chat_timing_checks():
             "messages": [{"side": "left", "text": "ơ", "at": 3}, {"side": "right", "text": "à", "at": 2}]}
     probs = " ".join(check_plan(_plan([chat]), {"input/a.mp4": 10}, 180))
     assert "tăng dần" in probs and "tin đầu" in probs
+
+
+def test_offscreen_checks():
+    off = {"seg": 1, "t": [1, 6.5], "type": "offscreen", "who": "police",
+           "lines": [{"text": "a", "at": 2.2}, {"text": "b", "at": 4.0}]}
+    blur = {"seg": 1, "t": [0.5, 6.8], "type": "blur"}
+    probs = check_plan(_plan([off, blur]), {"input/a.mp4": 10}, 180)
+    assert not any("items[0]" in p or "items[1]" in p for p in probs), probs
+    off["who"] = "alien"
+    off["lines"][0]["at"] = 1.2
+    probs = " ".join(check_plan(_plan([off]), {"input/a.mp4": 10}, 180))
+    assert "alien" in probs and "hiện to" in probs
+
+
+def test_silhouettes_render():
+    from shortsforge.silhouette import BUILTIN, silhouette
+    for who in BUILTIN:
+        img = silhouette(who, 400)
+        assert img.shape[0] == 400 and img.shape[2] == 4 and img[..., 3].max() == 255
