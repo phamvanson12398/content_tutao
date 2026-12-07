@@ -8,7 +8,7 @@ from pathlib import Path
 
 import gradio as gr
 
-from shortsforge.config import load_settings
+from shortsforge.config import ROOT, load_settings
 from shortsforge.jobs import Job
 from shortsforge.lang import list_langs, load_lang, reading_rate
 from shortsforge.pipeline import STATIONS, run_pipeline, update_script_and_revoice
@@ -25,6 +25,16 @@ DURATIONS = {
 }
 ICON = {"wait": "⚪", "run": "🔵", "ok": "🟢", "skip": "⏭️", "fail": "🔴"}
 TABLE_HEADERS = ["id", "bắt đầu", "kết thúc", "lời đọc", "đọc?", "tốc độ"]
+
+
+def report_error(where: str, e: Exception) -> gr.Error:
+    """Ghi traceback đầy đủ vào logs/errors.log và trả về lỗi ngắn cho giao diện."""
+    log_dir = ROOT / "logs"
+    log_dir.mkdir(exist_ok=True)
+    from datetime import datetime
+    with open(log_dir / "errors.log", "a", encoding="utf-8") as f:
+        f.write(f"\n===== {datetime.now():%Y-%m-%d %H:%M:%S} {where} =====\n{traceback.format_exc()}")
+    return gr.Error(f"{e} (chi tiết: logs/errors.log)")
 
 
 def voice_choices(code: str):
@@ -90,6 +100,7 @@ def on_run(files, lang_code, voice_id, duration_label, use_qa):
         except Exception as e:  # báo lỗi lên giao diện
             result["error"] = f"{e}"
             result["trace"] = traceback.format_exc()
+            report_error("Tạo video", e)
         finally:
             events.put(None)
 
@@ -130,7 +141,10 @@ def on_revoice(job_path, table):
         lines.append({"id": int(r[0]), "t": [float(r[1]), float(r[2])], "text": str(r[3]).strip(),
                       "voice": str(r[4]).strip().lower() not in ("không", "khong", "no", "false", "0")})
     lines.sort(key=lambda l: l["t"][0])
-    problems, out = update_script_and_revoice(job, lines, SETTINGS)
+    try:
+        problems, out = update_script_and_revoice(job, lines, SETTINGS)
+    except Exception as e:
+        raise report_error("Đọc lại lời", e) from e
     if problems:
         raise gr.Error("Chưa lưu được vì:\n" + "\n".join(problems[:6]))
     return str(out), outputs(job), script_table(job)
@@ -143,7 +157,7 @@ def on_preview(lang_code, voice_id):
     try:
         return str(preview_voice(lang, voice_id, SETTINGS, tmp))
     except Exception as e:
-        raise gr.Error(str(e)) from e
+        raise report_error("Nghe thử giọng", e) from e
 
 
 def on_create_voice(code, voice_id, label, ref_audio, ref_text):
@@ -156,7 +170,7 @@ def on_create_voice(code, voice_id, label, ref_audio, ref_text):
         tmp.parent.mkdir(parents=True, exist_ok=True)
         sample = preview_voice(lang, voice_id.strip().lower(), SETTINGS, tmp)
     except Exception as e:
-        raise gr.Error(str(e)) from e
+        raise report_error("Tạo giọng", e) from e
     return str(sample), f"Đã tạo giọng **{voice_id}** cho {lang.name}. Quay lại tab Làm video và chọn giọng này."
 
 

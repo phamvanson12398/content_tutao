@@ -34,3 +34,22 @@ def test_bad_voice_id_rejected(tmp_langs, tmp_path, settings):
     ref.write_bytes(b"x")
     with pytest.raises(ValueError):
         voices_mod.create_voice("vi", "Giọng Nam!", "x", ref, None, settings)
+
+
+def test_force_attention_switches_flex_to_sdpa():
+    from types import SimpleNamespace
+
+    from shortsforge.tts import force_attention
+
+    class Part:
+        def __init__(self, impl):
+            self.config = SimpleNamespace(_attn_implementation=impl)
+
+        def set_attn_implementation(self, impl):
+            self.config._attn_implementation = impl
+
+    model = Part("sdpa")
+    model.llm = Part("omnivoice_flex_attention")
+    force_attention(model, "sdpa")
+    assert model.llm.config._attn_implementation == "sdpa"
+    assert model.config._attn_implementation == "sdpa"

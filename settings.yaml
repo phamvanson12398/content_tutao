@@ -17,6 +17,7 @@ tts:
   dtype: float16
   num_step: 32                 # 16 = nhanh hơn, chất lượng thấp hơn một chút
   fill_ratio: 0.96             # câu đọc dài bằng 96% ô thời gian, chừa khoảng nghỉ ngắn
+  attn_implementation: sdpa    # giữ sdpa trên Windows; flex_attention cần triton (không có bản chính thức cho Windows)
 
 mix:
   duck_threshold: 0.03         # độ nhạy hạ tiếng gốc khi có lời đọc

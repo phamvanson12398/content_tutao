@@ -36,6 +36,22 @@ def trim_silence(audio: np.ndarray, sr: int = SR, thresh_db: float = -42.0, pad_
     return audio[start:end]
 
 
+def force_attention(model, attn: str = "sdpa") -> None:
+    """Không dùng flex_attention khi đọc.
+
+    Cấu hình của OmniVoice có thể bật flex_attention (dành cho lúc huấn luyện). Chế độ này cần thư viện
+    triton, mà triton không có bản chính thức cho Windows, nên sẽ báo "No module named 'triton'".
+    Khi chỉ đọc thì sdpa (có sẵn trong PyTorch) cho kết quả như nhau.
+    """
+    if attn == "flex_attention":
+        return
+    for part in (getattr(model, "llm", None), model):
+        cfg = getattr(part, "config", None)
+        current = str(getattr(cfg, "_attn_implementation", "") or "")
+        if part is not None and "flex" in current and hasattr(part, "set_attn_implementation"):
+            part.set_attn_implementation(attn)
+
+
 class OmniVoiceEngine:
     """Nạp model một lần, dùng lại cho mọi câu."""
 
@@ -54,8 +70,14 @@ class OmniVoiceEngine:
             if self.cfg["device"].startswith("cuda") and not torch.cuda.is_available():
                 raise TTSError("PyTorch không thấy GPU NVIDIA. Kiểm tra driver, hoặc cài lại torch bản CUDA "
                                "(chạy lại ShortsForge.bat).")
-            self._models[model_id] = OmniVoice.from_pretrained(
-                model_id, device_map=self.cfg["device"], dtype=getattr(torch, self.cfg["dtype"]))
+            attn = self.cfg.get("attn_implementation", "sdpa")
+            kwargs = {"device_map": self.cfg["device"], "dtype": getattr(torch, self.cfg["dtype"])}
+            try:
+                model = OmniVoice.from_pretrained(model_id, attn_implementation=attn, **kwargs)
+            except (TypeError, ValueError):
+                model = OmniVoice.from_pretrained(model_id, **kwargs)
+            force_attention(model, attn)
+            self._models[model_id] = model
         return self._models[model_id]
 
     def _prompt(self, path: Path):

@@ -31,6 +31,7 @@ DEFAULTS: dict = {
         "dtype": "float16",
         "num_step": 32,
         "fill_ratio": 0.96,
+        "attn_implementation": "sdpa",
     },
     "mix": {
         "duck_threshold": 0.03,
