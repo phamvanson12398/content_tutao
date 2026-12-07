@@ -10,13 +10,15 @@ from __future__ import annotations
 
 import argparse
 import glob
+import json
 import sys
 from pathlib import Path
 
 from shortsforge.config import FONT_DIR, load_settings
 from shortsforge.jobs import Job
 from shortsforge.lang import list_langs
-from shortsforge.pipeline import STATIONS, finish, run_pipeline, voice_and_mix
+from shortsforge.checks import check_plan_outputs
+from shortsforge.pipeline import STATIONS, build_video, finish, run_pipeline, voice_and_mix
 
 
 def printer(station, status, msg):
@@ -36,6 +38,20 @@ def cmd_run(args, settings):
 
 def cmd_remix(args, settings):
     job = Job(Path(args.job))
+    voice_and_mix(job, settings, printer)
+    res = finish(job, printer)
+    print(f"\nXong: {res['video']}")
+
+
+def cmd_rerender(args, settings):
+    """Dựng lại hình từ out/edit_plan.json (sau khi sửa tay), đọc lại lời và ghép."""
+    job = Job(Path(args.job))
+    problems = check_plan_outputs(job)
+    if problems:
+        print("Kế hoạch còn lỗi:\n" + "\n".join(f"- {p}" for p in problems))
+        return
+    plan = json.loads(job.edit_plan.read_text(encoding="utf-8"))
+    build_video(job, plan, settings, printer)
     voice_and_mix(job, settings, printer)
     res = finish(job, printer)
     print(f"\nXong: {res['video']}")
@@ -88,12 +104,14 @@ def main():
     r.add_argument("--max-sec", type=int, default=None, help="thời lượng tối đa; bỏ trống = AI tự quyết")
     r.add_argument("--bgm", default=None, help="file nhạc nền (tuỳ chọn)")
     r.add_argument("--no-qa", action="store_true", help="bỏ bước agy xem lại bản cuối")
+    rr = sub.add_parser("rerender", help="dựng lại hình từ out/edit_plan.json đã sửa tay, rồi đọc và ghép")
+    rr.add_argument("job")
     m = sub.add_parser("remix", help="đọc lại toàn bộ lời đọc và ghép lại một job có sẵn")
     m.add_argument("job")
     sub.add_parser("check", help="kiểm tra máy đã cài đủ chưa")
     args = p.parse_args()
     settings = load_settings()
-    rc = {"run": cmd_run, "remix": cmd_remix, "check": cmd_check}[args.cmd](args, settings)
+    rc = {"run": cmd_run, "remix": cmd_remix, "rerender": cmd_rerender, "check": cmd_check}[args.cmd](args, settings)
     sys.exit(rc or 0)
 
 

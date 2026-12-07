@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """agy giả để test dây chuyền khi không có agy thật.
 
-Đọc prompt (-p) và làm như agy: TASK.md → dựng video + 2 file JSON; FIX.md → sửa; REVIEW.md → qa.json.
-FAKE_AGY_MODE=too_fast: lần đầu cố tình viết một câu quá nhanh để test vòng sửa.
+Đọc prompt (-p) và làm như agy: TASK.md → out/edit_plan.json; FIX.md → sửa kế hoạch; REVIEW.md → qa.json.
+FAKE_AGY_MODE=too_fast: lần đầu viết một câu đọc quá nhanh. no_design: lần đầu thiếu voice_design.
+no_meme: lần đầu thiếu meme và phân tích. FAKE_AGY_SLEEP=n: chạy chậm n giây (xem giao diện).
 """
+import glob
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -17,7 +18,6 @@ if "--version" in args:
 prompt = args[args.index("-p") + 1]
 out = Path("out")
 out.mkdir(exist_ok=True)
-DUR = 6.0
 print("fake agy: đang làm việc…", flush=True)
 if os.environ.get("FAKE_AGY_SLEEP"):  # chạy chậm để xem giao diện lúc đang chạy
     import time
@@ -26,53 +26,57 @@ if os.environ.get("FAKE_AGY_SLEEP"):  # chạy chậm để xem giao diện lúc
         time.sleep(1)
 
 
-def make_video():
-    subprocess.run([
-        "ffmpeg", "-y", "-v", "error",
-        "-f", "lavfi", "-i", f"color=c=white:s=1080x1920:r=30:d={DUR}",
-        "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=48000:duration={DUR}",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "ultrafast",
-        "-c:a", "aac", "-ac", "2", "-shortest", str(out / "video_novoice.mp4")], check=True)
-
-
-def write_script(fast: bool, design: bool = True):
-    lang = json.loads(json.dumps(__import__("yaml").safe_load(open("lang.yaml", encoding="utf-8"))))["code"]
+def write_plan(mode: str | None):
+    lang = __import__("yaml").safe_load(open("lang.yaml", encoding="utf-8"))["code"]
+    src = sorted(glob.glob("input/*"))[0].replace("\\", "/")
+    assert glob.glob("work/frames/*/t*.jpg"), "thiếu ảnh lưới"
     first = ("Tài xế này đang chạy vào con đường ven sông để đi câu cá và gặp chuyện không ngờ tới"
-             if fast else "Tài xế này đang chạy vào con đường ven sông")
-    script = {
-        "lang": lang, "video": "out/video_novoice.mp4", "duration": DUR,
-        "lines": [
-            {"id": 1, "t": [0.1, 2.5], "text": first, "segment": 1},
-            {"id": 2, "t": [2.6, 3.4], "text": "(Xin lỗi anh ạ!)", "voice": False, "segment": 1},
-            {"id": 3, "t": [3.5, 5.6], "text": "Một sợi dây câu chắn ngang đường", "segment": 1},
-        ],
-    }
-    if design:
-        script["voice_design"] = "male, middle-aged, low pitch"
-        script["voice_design_reason"] = "Video kịch tính, hợp giọng nam trầm."
-    (out / "voice_script.json").write_text(json.dumps(script, ensure_ascii=False, indent=2), encoding="utf-8")
-    notes = {
-        "lang": lang, "duration": DUR, "duration_reason": "Clip ngắn, giữ trọn mạch truyện.",
-        "segments": [{"id": 1, "source": "input/01_clip.mp4", "start": 0, "end": DUR, "mood": "drama",
+             if mode == "too_fast" else "Tài xế này đang chạy vào con đường ven sông")
+    items = [
+        {"seg": 1, "t": [0.1, 2.5], "type": "narration", "text": first},
+        {"seg": 1, "t": [2.6, 3.4], "type": "shout", "text": "Ơ kìa!"},
+        {"seg": 1, "t": [3.5, 6.0], "type": "narration", "text": "Một sợi dây câu chắn ngang đường",
+         "highlight": {"word": "dây câu", "color": "yellow"}},
+        {"seg": 1, "t": [7.0, 7.9], "type": "narration", "text": "Bạn có thấy không?", "voice": False},
+        {"seg": 1, "t": [0.5, 2.0], "type": "zoom", "box": [0.4, 0.3, 0.3, 0.3]},
+        {"seg": 1, "t": [3.0, 4.5], "type": "circle", "at": [0.55, 0.5], "r": 0.08},
+        {"seg": 1, "t": [4.6, 5.8], "type": "arrow", "from": [0.2, 0.8], "to": [0.5, 0.5]},
+        {"seg": 1, "t": [3.6, 5.5], "type": "meme", "sticker": "shock", "caption": "Ủa?"},
+        {"seg": 1, "t": [5.0, 7.9], "type": "chat", "title": "Bên đường", "messages": [
+            {"side": "left", "name": "Ông câu cá", "text": "Dây của tôi đấy!"},
+            {"side": "right", "name": "Tài xế", "text": "Sao lại căng ngang đường hả bác?"}]},
+        {"seg": 1, "t": [6.0, 7.5], "type": "bubble", "text": "Xin lỗi anh ạ!", "at": [0.3, 0.55]},
+        {"seg": 1, "t": [1.0, 2.0], "type": "aside", "text": "(đi câu thôi mà)", "at": [0.7, 0.3]},
+        {"seg": 1, "t": [2.5, 3.0], "type": "sfx", "text": "KÉTTT!"},
+        {"seg": 1, "t": [0.0, 3.0], "type": "blur", "box": [0.1, 0.6, 0.15, 0.08], "box_end": [0.2, 0.62, 0.15, 0.08]},
+    ]
+    if mode == "no_meme":
+        items = [i for i in items if i["type"] not in ("meme", "circle", "arrow", "zoom")]
+    plan = {
+        "lang": lang, "duration_reason": "Clip ngắn, giữ trọn mạch truyện.",
+        "segments": [{"id": 1, "source": src, "start": 0, "end": 8.0, "crop_x": 0.5, "mood": "drama",
                       "emoji": "🚗", "title_line1": "Khoảnh khắc khó tin", "title_line2": "ngay trước mắt",
-                      "summary": "Xe vướng dây câu", "climax": 3.6}],
-        "thumbnail_t": 3.6,
+                      "summary": "Xe vướng dây câu", "replay": {"start": 5.0, "end": 6.9}}],
+        "items": items,
+        "thumbnail": {"seg": 1, "t": 4.0},
         "publish": {"title": "Khoảnh khắc khó tin", "caption": "Bạn có thấy sợi dây không?",
                     "hashtags": ["camhanhtrinh", "#giaothong"]},
     }
-    (out / "edit_notes.json").write_text(json.dumps(notes, ensure_ascii=False, indent=2), encoding="utf-8")
+    if mode != "no_design":
+        plan["voice_design"] = "male, middle-aged, low pitch"
+        plan["voice_design_reason"] = "Video kịch tính, hợp giọng nam trầm."
+    (out / "edit_plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 if "TASK.md" in prompt:
-    make_video()
-    mode = os.environ.get("FAKE_AGY_MODE")
-    write_script(fast=mode == "too_fast", design=mode != "no_design")
+    write_plan(os.environ.get("FAKE_AGY_MODE"))
     (out / "DONE").touch()
 elif "FIX.md" in prompt:
     assert Path("FIX.md").exists()
-    write_script(fast=False)
+    write_plan(None)
     (out / "DONE").touch()
 elif "REVIEW.md" in prompt:
+    assert Path("out/final.mp4").exists()
     (out / "qa.json").write_text(json.dumps({"pass": True, "issues": [
         {"t": 1.0, "severity": "low", "type": "text", "desc": "Phụ đề hơi sát mép", "fix": "Dịch lên 10px"}]}),
         encoding="utf-8")

@@ -1,18 +1,21 @@
 # REVIEW.md: chấm bản cuối của job $job_id
 
-Bạn là người duyệt video. Hãy xem `out/final.mp4` (đã có lời đọc) và so với `STYLE.md`,
-`out/voice_script.json`, `out/edit_notes.json`. Ngôn ngữ video: **$lang_agy_name**.
+Bạn là người duyệt video. Hãy xem `out/final.mp4` (đã có lời đọc), đối chiếu `STYLE.md` và kế hoạch
+`out/edit_plan.json` (video được vẽ từ kế hoạch này). Ngôn ngữ video: **$lang_agy_name**.
 
 Kiểm tra:
-1. **Khuôn hình**: video nằm giữa màn hình, tiêu đề bám ngay phía trên, phía dưới trắng (`STYLE.md` mục 4).
-2. **Chữ**: đúng ngôn ngữ, không lỗi font hay ô vuông, không tràn khung, không che vật quan trọng.
-3. **Lời đọc**: khớp hình và khớp phụ đề dẫn chuyện, không đè lên tiếng gốc quan trọng, không đọc quá vội, đúng ngôn ngữ.
-4. **Làm mờ**: không còn mặt người hay biển số rõ.
-5. **Hiệu ứng và câu chuyện**: khoanh đúng chỗ, mạch truyện dễ hiểu, không cắt mất đoạn kết.
+1. **Phân tích**: vòng tròn, mũi tên, zoom có chỉ **đúng** vật cần chỉ không (toạ độ lệch là lỗi high).
+2. **Meme và ô chat**: hợp cảm xúc, đúng lúc, không che chi tiết quan trọng, lời chat tự nhiên.
+3. **Chữ**: đúng ngôn ngữ, không ô vuông, không tràn, không che vật quan trọng.
+4. **Lời đọc**: khớp hình và phụ đề, không đè tiếng gốc quan trọng, không đọc quá vội.
+5. **Làm mờ**: không còn mặt người hay biển số rõ.
+6. **Câu chuyện**: dễ hiểu, không cắt mất đoạn kết, phát lại chậm đúng khoảnh khắc.
 
 Ghi kết quả vào `out/qa.json` theo `schemas/qa.schema.json`:
-- `severity: "high"` chỉ dùng cho lỗi người xem nhận ra ngay hoặc lỗi sai luật bắt buộc.
+- `t` là giây trên `out/final.mp4`.
+- `severity: "high"` chỉ cho lỗi người xem nhận ra ngay hoặc sai luật bắt buộc.
 - `pass: true` khi không còn lỗi `high`.
-- `desc` và `fix` viết bằng tiếng Việt, ghi rõ giây xảy ra lỗi.
+- `desc` và `fix` viết bằng tiếng Việt. `fix` nói rõ cần đổi gì trong `out/edit_plan.json`
+  (item nào, toạ độ hay mốc giây mới).
 
-**Không sửa video ở bước này.** Chỉ ghi `out/qa.json`, rồi tạo file rỗng `out/QA_DONE`.
+**Không sửa gì ở bước này.** Chỉ ghi `out/qa.json`, rồi tạo file rỗng `out/QA_DONE`.

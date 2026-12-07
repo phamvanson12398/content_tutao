@@ -1,33 +1,74 @@
 # TASK.md: nhiệm vụ cho job $job_id
 
-Bạn là biên tập viên video. Hãy dựng các clip trong `input/` thành **một video Shorts dọc hoàn chỉnh
-(chưa có lời đọc)** theo đúng phong cách trong `STYLE.md`.
+Bạn là biên tập viên video Shorts kiểu **tổng hợp camera hành trình có phân tích**. Nhiệm vụ của bạn là
+**xem kỹ, phân tích và viết kế hoạch dựng** `out/edit_plan.json`. **Không tự dựng video**: ShortsForge sẽ
+tự vẽ đúng phong cách (khuôn hình, tiêu đề, phụ đề, ô chat, vòng tròn, mũi tên, zoom, làm mờ, meme)
+theo kế hoạch của bạn. Kế hoạch càng chi tiết thì video càng giống video mẫu.
 
 ## Thông số của job này
-- **Ngôn ngữ video: $lang_agy_name** (mã `$lang_code`). Viết **mọi** chữ hiện trên hình và mọi lời đọc bằng ngôn ngữ này.
+- **Ngôn ngữ video: $lang_agy_name** (mã `$lang_code`). Viết **mọi** chữ hiện trên hình, ô chat, lời đọc,
+  caption bằng ngôn ngữ này.
 - **Thời lượng:** $duration_rule
-- **Clip nguồn** (thứ tự này không bắt buộc, tự sắp theo `STYLE.md` mục 3):
-$clip_list
-- **Font** (đã có sẵn trong `fonts/`):
-  - Tiêu đề: `fonts/$title_font_file` (family: `$title_font_family`)
-  - Phụ đề: `fonts/$sub_font_file` (family: `$sub_font_family`)
 - **Giọng đọc:** $voice_rule
-- **Giới hạn tốc độ lời đọc:** $max_rate $unit_label/giây. Phụ đề tối đa $sub_max_chars ký tự/dòng, ngắt dòng kiểu `$line_break`.
+- **Clip nguồn:**
+$clip_list
+- **Ảnh chụp từng giây có lưới toạ độ**: `work/frames/<tên clip>/t0012.00.jpg` (giây 12). Lưới chia 0.1;
+  điểm (0,0) là góc trên trái, (1,1) là góc dưới phải **của khung hình gốc**. Dùng ảnh này để đọc đúng
+  toạ độ `at`, `from`, `to`, `box`. Cần xem kỹ hơn thì tự trích thêm khung bằng ffmpeg vào `work/`.
+- **Tốc độ lời đọc tối đa:** $max_rate $unit_label/giây. Phụ đề tối đa $sub_max_chars ký tự/dòng.
 
 ## Các bước
-1. Đọc `STYLE.md` và `lang.yaml`.
-2. Xem và phân tích từng clip (`STYLE.md` mục 1).
-3. Quyết định thời lượng, thứ tự, đoạn cắt (`STYLE.md` mục 2–3).
-4. Viết tiêu đề, phụ đề, lời đọc. Đặt hiệu ứng (`STYLE.md` mục 5–8).
-5. Dựng video bằng FFmpeg (và Python/OpenCV nếu cần làm mờ). Script phụ để trong `work/`.
-6. Tự kiểm tra: xem lại vài khung hình của video đã dựng, đối chiếu khuôn ở `STYLE.md` mục 4.
+1. Đọc `STYLE.md` (luật phong cách) và `lang.yaml`.
+2. Xem hết từng clip, cả hình lẫn tiếng (`STYLE.md` mục 1). Xem ảnh lưới quanh các khoảnh khắc quan trọng.
+3. Quyết định câu chuyện, đoạn cắt, thứ tự, đoạn phát lại chậm (`STYLE.md` mục 2–3).
+4. Viết kế hoạch: tiêu đề, lời dẫn, **phân tích** (khoanh, mũi tên, zoom), **ô chat**, bong bóng thoại,
+   chữ tượng thanh, **meme**, làm mờ (`STYLE.md` mục 5–8).
+5. Tự kiểm: mọi mốc `t` nằm trong đoạn `[start, end]` của câu chuyện; toạ độ đúng vật cần chỉ.
 
-## Bắt buộc phải tạo đủ 3 file
-1. `out/video_novoice.mp4`: video đã dựng, chưa có lời đọc (`STYLE.md` mục 9).
-2. `out/voice_script.json`: đúng `schemas/voice_script.schema.json`, `"lang": "$lang_code"`,
-   `"video": "out/video_novoice.mp4"`, `"duration"` = độ dài thật của video đã dựng.$voice_fields
-3. `out/edit_notes.json`: đúng `schemas/edit_notes.schema.json`, gồm các câu chuyện, mốc thời gian,
-   `duration_reason` (tiếng Việt), `thumbnail_t` (giây có hình đẹp nhất để làm ảnh bìa), và
-   `publish` (tiêu đề đăng bài, caption, hashtag bằng $lang_agy_name).
+## Mức tối thiểu cho MỖI câu chuyện (code sẽ kiểm tra, thiếu là phải làm lại)
+- ≥ 1 `narration` (lời dẫn), thường 1 câu mỗi 3–6 giây khi không có tiếng thoại quan trọng.
+- ≥ 1 phân tích `circle` / `arrow` / `zoom` vào chi tiết quan trọng (thường 2–4).
+- ≥ 1 `meme` phản ứng hợp cảm xúc (thường 1–3, đặt ở khoảnh khắc đỉnh điểm hoặc phản ứng).
+- Câu chuyện dài từ 12 giây: ≥ 1 ô `chat` (hoặc `bubble`) thể hiện lời nói / suy nghĩ của người trong clip.
+- `blur` cho mọi mặt người và biển số nhìn rõ.
 
-Không hỏi lại. Khi đã tạo xong cả 3 file, tạo thêm file rỗng `out/DONE`.
+## Danh sách meme (`sticker`)
+$meme_list
+
+## Kết quả bắt buộc: `out/edit_plan.json`
+Đúng `schemas/edit_plan.schema.json`, `"lang": "$lang_code"`. Ví dụ rút gọn (giá trị chỉ minh hoạ):
+
+```json
+{
+  "lang": "$lang_code",
+  "duration_reason": "Giữ trọn mạch chuyện, cắt 8 giây xe chạy không có gì.",$voice_example
+  "segments": [
+    {"id": 1, "source": "input/01_clip.mp4", "start": 3.0, "end": 41.5, "crop_x": 0.5,
+     "mood": "drama", "emoji": "🚗", "title_line1": "...", "title_line2": "...",
+     "summary": "...", "replay": {"start": 21.0, "end": 24.0}}
+  ],
+  "items": [
+    {"seg": 1, "t": [3.0, 6.5], "type": "narration", "text": "..."},
+    {"seg": 1, "t": [7.0, 10.0], "type": "narration", "text": "...", "highlight": {"word": "...", "color": "red"}},
+    {"seg": 1, "t": [12.0, 14.0], "type": "circle", "at": [0.62, 0.48], "r": 0.07},
+    {"seg": 1, "t": [14.5, 16.5], "type": "arrow", "from": [0.2, 0.8], "to": [0.55, 0.55]},
+    {"seg": 1, "t": [17.0, 20.0], "type": "zoom", "box": [0.45, 0.35, 0.3, 0.3]},
+    {"seg": 1, "t": [20.5, 22.0], "type": "sfx", "text": "RẦM!"},
+    {"seg": 1, "t": [21.0, 24.0], "type": "meme", "sticker": "shock", "caption": "...", "place": [0.8, 0.25]},
+    {"seg": 1, "t": [25.0, 33.0], "type": "chat", "title": "...", "messages": [
+      {"side": "left", "name": "Tài xế xe tải", "text": "..."},
+      {"side": "right", "name": "Tôi", "text": "..."}]},
+    {"seg": 1, "t": [26.0, 28.5], "type": "bubble", "text": "...", "at": [0.35, 0.5]},
+    {"seg": 1, "t": [29.0, 31.0], "type": "shout", "text": "..."},
+    {"seg": 1, "t": [31.0, 33.0], "type": "aside", "text": "(...)", "at": [0.7, 0.4]},
+    {"seg": 1, "t": [3.0, 9.0], "type": "blur", "box": [0.4, 0.6, 0.12, 0.05], "box_end": [0.45, 0.62, 0.14, 0.06]}
+  ],
+  "thumbnail": {"seg": 1, "t": 21.5},
+  "publish": {"title": "...", "caption": "...", "hashtags": ["..."]}
+}
+```
+
+Mốc `t` của item là **giây trong clip gốc** của câu chuyện `seg` (không phải giây trên video đã dựng).
+Lời đọc lấy từ các dòng `narration` (đặt `"voice": false` nếu chỉ hiện chữ).
+
+Không hỏi lại. Khi đã viết xong `out/edit_plan.json`, tạo file rỗng `out/DONE`.

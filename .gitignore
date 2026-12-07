@@ -10,3 +10,7 @@ voices/**/*.wav
 .agy_login_ok
 logs/
 voices/**/*.design.txt
+assets/emoji/
+assets/memes/*
+!assets/memes/.gitkeep
+!assets/memes/memes.yaml

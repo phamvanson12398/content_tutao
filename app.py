@@ -126,7 +126,7 @@ def notes_md(job: Job) -> str:
 
 def outputs(job: Job) -> list[str]:
     return [str(p) for p in (job.final, job.out / "thumbnail.jpg", job.out / "caption.txt",
-                             job.voice_script) if p.exists()]
+                             job.edit_plan) if p.exists()]
 
 
 def on_run(files, lang_code, voice_id, duration_label, use_qa):

@@ -4,6 +4,8 @@ pyyaml>=6.0
 jsonschema>=4.20
 numpy>=1.26
 soundfile>=0.12
+pillow>=10.1
+opencv-python-headless>=4.8
 pywinpty>=2.0; sys_platform == "win32"
 omnivoice
 pytest>=8.0

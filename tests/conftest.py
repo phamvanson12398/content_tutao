@@ -27,8 +27,8 @@ def settings(tmp_path):
 @pytest.fixture
 def clip(tmp_path):
     p = tmp_path / "clip.mp4"
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=1280x720:r=30:d=3",
-                    "-f", "lavfi", "-i", "sine=frequency=300:duration=3", "-c:v", "libx264",
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=1280x720:r=30:d=8",
+                    "-f", "lavfi", "-i", "sine=frequency=300:duration=8", "-c:v", "libx264",
                     "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(p)], check=True)
     return p
 

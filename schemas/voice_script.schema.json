@@ -60,6 +60,11 @@
             "type": "integer",
             "minimum": 1,
             "description": "Thuộc câu chuyện số mấy"
+          },
+          "item": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Vị trí dòng narration trong edit_plan.json"
           }
         },
         "additionalProperties": false

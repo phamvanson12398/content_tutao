@@ -10,7 +10,9 @@ from pathlib import Path
 
 from .config import FONT_DIR, LANG_DIR, SCHEMA_DIR, STYLE_FILE, TEMPLATE_DIR
 from .lang import Lang, load_lang
+from .frames import grid_frames
 from .media import probe
+from .stickers import catalog_markdown
 
 AUTO_VOICE = "auto"  # giọng đọc do AI chọn theo nội dung video
 
@@ -51,6 +53,10 @@ class Job:
     @property
     def voice_script(self) -> Path:
         return self.out / "voice_script.json"
+
+    @property
+    def edit_plan(self) -> Path:
+        return self.out / "edit_plan.json"
 
     @property
     def edit_notes(self) -> Path:
@@ -145,6 +151,10 @@ def create_job(jobs_dir: Path, clips: list[Path], lang_code: str, voice_id: str 
     clip_lines = []
     for name in names:
         info = probe(path / "input" / name)
+        try:
+            grid_frames(path / "input" / name, path / "work" / "frames" / Path(name).stem)
+        except Exception as e:  # ảnh lưới chỉ để agy tham khảo
+            job.log(f"Không tạo được ảnh lưới cho {name}: {e}")
         clip_lines.append(f"  - `input/{name}`: {info['duration']:.1f} giây, {info['width']}×{info['height']}"
                           f"{'' if info['has_audio'] else ', không có tiếng'}")
     job.write_template(
@@ -155,10 +165,12 @@ def create_job(jobs_dir: Path, clips: list[Path], lang_code: str, voice_id: str 
         sub_font_file=lang.font_file("subtitle"), sub_font_family=lang.font_family("subtitle"),
         max_rate=lang.max_rate, unit_label=lang.unit_label,
         sub_max_chars=lang.sub_max_chars, line_break=lang.line_break,
-        voice_rule=("**Tự chọn.** Xem nội dung rồi chọn giọng dẫn chuyện hợp nhất theo `STYLE.md` mục 8."
+        voice_rule=("**Tự chọn.** Xem nội dung rồi ghi `voice_design` và `voice_design_reason` (tiếng Việt) "
+                    "vào `edit_plan.json`, theo `STYLE.md` mục 8."
                     if voice_id == AUTO_VOICE else "Đã chọn sẵn, không cần ghi `voice_design`."),
-        voice_fields=("\n   Thêm `\"voice_design\"` (mô tả giọng, chỉ dùng từ trong `STYLE.md` mục 8) và "
-                      "`\"voice_design_reason\"` (tiếng Việt)." if voice_id == AUTO_VOICE else ""),
+        voice_example=('\n  "voice_design": "male, middle-aged, low pitch",\n  "voice_design_reason": "...",'
+                       if voice_id == AUTO_VOICE else ""),
+        meme_list=catalog_markdown(),
     )
     job.log(f"Tạo job: {len(names)} clip, ngôn ngữ {lang.code}, giọng {voice_id}, thời lượng {max_sec or 'tự động'}")
     return job

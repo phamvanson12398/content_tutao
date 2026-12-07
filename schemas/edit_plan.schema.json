@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "edit_plan.json - kế hoạch dựng do agy viết; ShortsForge tự vẽ video theo kế hoạch này",
+  "type": "object",
+  "required": ["lang", "duration_reason", "segments", "items", "thumbnail", "publish"],
+  "$defs": {
+    "pt": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": { "type": "number", "minimum": 0, "maximum": 1 },
+      "description": "[x, y] tỉ lệ 0–1 trên KHUNG HÌNH GỐC của clip (0,0 = góc trên trái), đọc theo lưới trong work/frames"
+    },
+    "box": {
+      "type": "array", "minItems": 4, "maxItems": 4,
+      "items": { "type": "number", "minimum": 0, "maximum": 1 },
+      "description": "[x, y, rộng, cao] tỉ lệ 0–1 trên khung hình gốc"
+    },
+    "span": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": { "type": "number", "minimum": 0 },
+      "description": "[bắt đầu, kết thúc] tính bằng GIÂY TRONG CLIP GỐC của câu chuyện (seg)"
+    }
+  },
+  "properties": {
+    "lang": { "type": "string" },
+    "duration_reason": { "type": "string", "minLength": 1, "description": "Vì sao chọn độ dài này (tiếng Việt)" },
+    "voice_design": { "type": "string" },
+    "voice_design_reason": { "type": "string" },
+    "segments": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "source", "start", "end", "mood", "emoji", "title_line1", "title_line2", "summary"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 1 },
+          "source": { "type": "string", "description": "Ví dụ input/01_abc.mp4" },
+          "start": { "type": "number", "minimum": 0, "description": "Giây bắt đầu lấy trong clip gốc" },
+          "end": { "type": "number", "minimum": 0, "description": "Giây kết thúc lấy trong clip gốc" },
+          "crop_x": { "type": "number", "minimum": 0, "maximum": 1, "description": "Tâm vùng cắt 4:3 theo chiều ngang (mặc định 0.5)" },
+          "mood": { "enum": ["drama", "funny", "action", "lesson"] },
+          "emoji": { "type": "string" },
+          "title_line1": { "type": "string", "minLength": 1 },
+          "title_line2": { "type": "string", "minLength": 1 },
+          "summary": { "type": "string" },
+          "replay": {
+            "type": "object", "required": ["start", "end"],
+            "properties": { "start": { "type": "number", "minimum": 0 }, "end": { "type": "number", "minimum": 0 } },
+            "additionalProperties": false,
+            "description": "Phát lại chậm 0.6x khoảnh khắc đỉnh điểm (giây trong clip gốc), chèn ngay sau end"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["seg", "t", "type"],
+        "properties": {
+          "seg": { "type": "integer", "minimum": 1 },
+          "t": { "$ref": "#/$defs/span" },
+          "type": { "enum": ["narration", "shout", "bubble", "chat", "speaker", "aside", "sfx",
+                             "circle", "arrow", "zoom", "meme", "blur"] },
+          "text": { "type": "string" },
+          "voice": { "type": "boolean", "description": "narration: false = chỉ hiện chữ, không đọc" },
+          "highlight": {
+            "type": "object", "required": ["word", "color"],
+            "properties": {
+              "word": { "type": "string" },
+              "color": { "enum": ["orange", "red", "yellow", "blue"] }
+            },
+            "additionalProperties": false
+          },
+          "name": { "type": "string", "description": "speaker: tên người nói" },
+          "title": { "type": "string", "description": "chat: tiêu đề ô chat (tuỳ chọn)" },
+          "messages": {
+            "type": "array", "minItems": 1,
+            "items": {
+              "type": "object", "required": ["side", "text"],
+              "properties": {
+                "side": { "enum": ["left", "right"] },
+                "name": { "type": "string" },
+                "text": { "type": "string", "minLength": 1 }
+              },
+              "additionalProperties": false
+            }
+          },
+          "pos": { "enum": ["top", "bottom"], "description": "chat: đặt ô chat ở trên hay dưới khung video" },
+          "at": { "$ref": "#/$defs/pt" },
+          "from": { "$ref": "#/$defs/pt" },
+          "to": { "$ref": "#/$defs/pt" },
+          "r": { "type": "number", "exclusiveMinimum": 0, "maximum": 0.5, "description": "circle: bán kính theo tỉ lệ chiều ngang khung gốc" },
+          "dashed": { "type": "boolean" },
+          "box": { "$ref": "#/$defs/box" },
+          "box_end": { "$ref": "#/$defs/box" },
+          "sticker": { "type": "string", "description": "meme: id trong danh sách meme ở TASK.md" },
+          "caption": { "type": "string", "description": "meme: chữ meme ngắn hiện trên sticker" },
+          "place": { "$ref": "#/$defs/pt", "description": "meme: vị trí trong KHUNG VIDEO đã dựng (0–1), mặc định góc phải trên" },
+          "size": { "type": "number", "minimum": 0.1, "maximum": 0.6, "description": "meme: rộng bằng bao nhiêu phần khung video" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "thumbnail": {
+      "type": "object", "required": ["seg", "t"],
+      "properties": { "seg": { "type": "integer" }, "t": { "type": "number", "minimum": 0 } },
+      "additionalProperties": false
+    },
+    "publish": {
+      "type": "object",
+      "required": ["title", "caption", "hashtags"],
+      "properties": {
+        "title": { "type": "string" },
+        "caption": { "type": "string" },
+        "hashtags": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "additionalProperties": false
+}

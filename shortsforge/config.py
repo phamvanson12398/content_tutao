@@ -33,6 +33,7 @@ DEFAULTS: dict = {
         "fill_ratio": 0.96,
         "attn_implementation": "sdpa",
     },
+    "render": {"encoder": "libx264", "preset": "fast", "crf": 18, "bitrate": "12M"},
     "mix": {
         "duck_threshold": 0.03,
         "duck_ratio": 8,

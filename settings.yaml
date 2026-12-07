@@ -19,6 +19,12 @@ tts:
   fill_ratio: 0.96             # câu đọc dài bằng 96% ô thời gian, chừa khoảng nghỉ ngắn
   attn_implementation: sdpa    # giữ sdpa trên Windows; flex_attention cần triton (không có bản chính thức cho Windows)
 
+render:                        # code tự dựng hình theo kế hoạch của agy
+  encoder: libx264             # h264_nvenc = dùng card NVIDIA để nén (nhanh hơn, GTX 1080 Ti có hỗ trợ)
+  preset: fast                 # libx264: ultrafast ... slow
+  crf: 18                      # libx264: số nhỏ = nét hơn, file to hơn
+  bitrate: 12M                 # h264_nvenc
+
 mix:
   duck_threshold: 0.03         # độ nhạy hạ tiếng gốc khi có lời đọc
   duck_ratio: 8

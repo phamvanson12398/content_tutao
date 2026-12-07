@@ -4,12 +4,15 @@ Thả clip vào, chọn ngôn ngữ, nhận về **video Shorts dọc hoàn ch�
 video tổng hợp camera hành trình mẫu: video nằm giữa màn hình, tiêu đề đỏ/vàng bám phía trên,
 5 kiểu phụ đề, vòng tròn, zoom, làm mờ mặt và biển số.
 
-- **agy CLI** (Antigravity) xem clip, phân tích, viết kịch bản và dựng video chưa có lời đọc.
+- **agy CLI** (Antigravity) xem clip, phân tích và viết **kế hoạch dựng** (`edit_plan.json`): đoạn cắt,
+  tiêu đề, lời dẫn, chỗ khoanh / mũi tên / zoom, ô chat, bong bóng thoại, meme, vùng làm mờ.
+- **Code Python** tự **vẽ video** theo kế hoạch đó, đúng phong cách mẫu, và bắt buộc mỗi câu chuyện có
+  đủ phân tích, meme và ô chat (thiếu thì gửi agy làm lại).
 - **OmniVoice** (mã nguồn mở, chạy trên card NVIDIA của bạn) đọc lời bằng ngôn ngữ đã chọn.
 - **Code Python** kiểm tra kết quả của agy, ghép lời đọc, hạ tiếng gốc khi có lời đọc, chuẩn hoá âm lượng.
 
 ```
-1 Giao diện → 2 agy xem clip → 3 agy viết kịch bản → 4 agy dựng video
+1 Giao diện → 2 agy xem, phân tích → 3 agy viết kế hoạch dựng → 4 code dựng hình (phân tích, meme, ô chat)
 → 5 OmniVoice đọc → 6 Ghép tiếng → 7 agy kiểm tra (sửa tối đa 2 vòng) → 8 MP4 + ảnh bìa + caption
 ```
 
@@ -75,9 +78,29 @@ Kiểm tra máy đã cài đủ chưa: `.venv\Scripts\python cli.py check`.
 
 Mỗi lần làm video là một thư mục trong `jobs/` (clip, `TASK.md` gửi agy, kết quả trong `out/`, nhật ký trong `logs/`).
 
+## Meme riêng của kênh
+
+Có sẵn khoảng 30 sticker meme động (emoji động Noto của Google, giấy phép Apache 2.0, tự tải lần đầu dùng).
+Muốn thêm meme của bạn: chép ảnh `.png`, `.gif`, `.webp`, `.jpg` vào `assets/memes/`. Tên file là id meme.
+Ghi mô tả để agy biết khi nào dùng trong `assets/memes/memes.yaml`, ví dụ:
+
+```yaml
+meo_cuoi: "mèo cười lăn lộn, dùng khi tình huống hài"
+```
+
+Chỉ dùng ảnh bạn có quyền sử dụng.
+
+## Sửa tay kế hoạch dựng
+
+Mỗi job có `jobs/<job>/out/edit_plan.json` (giải thích trong `STYLE.md`). Sửa toạ độ, mốc giây, chữ, meme rồi chạy:
+
+```bash
+.venv\Scripts\python cli.py rerender jobs\<job>
+```
+
 ## Chỉnh phong cách
 
-- **`STYLE.md`**: luật dựng rút ra từ video mẫu (khuôn hình, chữ, hiệu ứng, thời lượng, lời đọc).
+- **`STYLE.md`**: luật dựng rút ra từ video mẫu (khuôn hình, chữ, ô chat, phân tích, meme, thời lượng, lời đọc).
   agy đọc file này mỗi lần dựng, nên muốn đổi kiểu video thì sửa ở đây.
 - **`languages/<lang>.yaml`**: font, giới hạn tốc độ đọc (`max_rate`), độ dài dòng phụ đề, giọng.
   Có thể đổi sang bản OmniVoice tinh chỉnh tiếng Việt bằng dòng `tts_model`.
@@ -91,7 +114,9 @@ Thêm ngôn ngữ mới: chép một file yaml trong `languages/`, đổi `code`
 |---|---|
 | `agy chưa đăng nhập` | Xoá file `.agy_login_ok`, chạy lại `ShortsForge.bat` để đăng nhập lại |
 | agy chạy mãi không xong | Tăng `agy.run_timeout_sec` / `print_timeout` trong `settings.yaml`. Xem `jobs/<job>/logs/agy.log` |
-| `agy chưa tạo đúng kết quả sau khi sửa` | Lỗi cụ thể nằm trong thông báo và `jobs/<job>/FIX.md`. Có thể làm `STYLE.md` rõ hơn |
+| `agy chưa viết đúng kế hoạch dựng sau khi sửa` | Lỗi cụ thể nằm trong thông báo và `jobs/<job>/FIX.md`. Có thể tăng `agy.retries` |
+| Vòng tròn / mũi tên lệch chỗ | Sửa toạ độ trong `out/edit_plan.json` rồi chạy `cli.py rerender`. Bật *agy xem lại bản cuối* để agy tự sửa |
+| Dựng hình chậm | Đặt `render.encoder: h264_nvenc` trong `settings.yaml` để nén bằng card NVIDIA |
 | agy dừng để hỏi quyền | Giữ `agy.skip_permissions: true`, hoặc cho phép thư mục `jobs` trong cài đặt của agy |
 | `PyTorch không thấy GPU` | Cập nhật driver NVIDIA, rồi chạy lại `ShortsForge.bat` (nó tự cài lại PyTorch hợp với card) |
 | Card GTX 10xx đọc chậm | Bình thường: card đời cũ chạy float32. Giảm `tts.num_step` xuống 16 trong `settings.yaml` để nhanh hơn |

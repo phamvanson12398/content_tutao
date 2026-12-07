@@ -89,45 +89,40 @@ def check_voice_design(script: dict) -> list[str]:
     return []
 
 
-def check_edit_outputs(job) -> list[str]:
+def check_plan_outputs(job) -> list[str]:
+    """Kiểm tra out/edit_plan.json của agy: đúng schema, đúng clip và mốc giây, đủ phân tích, meme, ô chat,
+    lời đọc không quá nhanh. Trả về danh sách lỗi (rỗng = đạt)."""
+    from .plan import build_timeline, check_plan, voice_script
+
     problems: list[str] = []
-    out: Path = job.out
+    plan = _load(job.edit_plan, "out/edit_plan.json", problems)
+    if plan is None:
+        return problems
+    errs = schema_errors(plan, "edit_plan.schema.json", "edit_plan.json")
+    if errs:
+        return errs[:25]
     lang = job.lang
-
-    duration = None
-    if not job.video_novoice.exists():
-        problems.append("Thiếu file `out/video_novoice.mp4`.")
-    else:
+    if plan["lang"] != lang.code:
+        problems.append(f"edit_plan.json: `lang` phải là \"{lang.code}\", đang là \"{plan['lang']}\".")
+    clips = {}
+    for name in job.config.clips:
         try:
-            info = probe(job.video_novoice)
-            duration = info["duration"]
-            if not info["has_video"] or duration <= 0:
-                problems.append("`out/video_novoice.mp4` không có hình hoặc dài 0 giây.")
-            elif (info["width"], info["height"]) != (1080, 1920):
-                problems.append(f"`out/video_novoice.mp4` phải là 1080×1920, hiện là {info['width']}×{info['height']}.")
-            max_sec = job.config.max_sec or 180
-            if duration > max_sec + 1:
-                problems.append(f"Video dài {duration:.1f}s, vượt giới hạn {max_sec}s.")
+            clips[f"input/{name}"] = probe(job.path / "input" / name)["duration"]
         except MediaError as e:
-            problems.append(f"Không đọc được `out/video_novoice.mp4`: {e}")
-
-    script = _load(out / "voice_script.json", "out/voice_script.json", problems)
-    if script is not None:
-        errs = schema_errors(script, "voice_script.schema.json", "voice_script.json")
-        problems += errs
-        if not errs:
-            if script["lang"] != lang.code:
-                problems.append(f"voice_script.json: `lang` phải là \"{lang.code}\", đang là \"{script['lang']}\".")
-            if duration and abs(script["duration"] - duration) > 1.0:
-                problems.append(f"voice_script.json: `duration` ({script['duration']}) khác độ dài thật của video "
-                                f"({duration:.2f}s).")
-            problems += check_voice_lines(script, lang, duration)
-            if job.config.voice_id == AUTO_VOICE:
-                problems += check_voice_design(script)
-
-    notes = _load(out / "edit_notes.json", "out/edit_notes.json", problems)
-    if notes is not None:
-        problems += schema_errors(notes, "edit_notes.schema.json", "edit_notes.json")
+            problems.append(f"Không đọc được clip input/{name}: {e}")
+    problems += check_plan(plan, clips, job.config.max_sec or 180)
+    if job.config.voice_id == AUTO_VOICE:
+        problems += [p.replace("voice_script.json", "edit_plan.json") for p in check_voice_design(plan)]
+    if not problems:
+        script = voice_script(plan, build_timeline(plan))
+        for p in check_voice_lines(script, lang, script["duration"]):
+            # "Câu N" là thứ tự lời đọc; kèm chữ để agy tìm đúng dòng narration
+            for line in script["lines"]:
+                tag = f"Câu {line['id']}"
+                if p.startswith(tag + " ") or p.startswith(tag + ":"):
+                    p = f"narration \"{line['text'][:40]}\" (items[{line['item']}]): " + p[len(tag):].lstrip(": ")
+                    break
+            problems.append(p)
     return problems
 
 
