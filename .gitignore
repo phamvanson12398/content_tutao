@@ -7,3 +7,4 @@ assets/fonts/*.ttf
 voices/**/*.pt
 voices/**/*.wav
 *.log
+.agy_login_ok

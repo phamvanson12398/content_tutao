@@ -13,46 +13,35 @@ video tổng hợp camera hành trình mẫu: video nằm giữa màn hình, ti�
 → 5 OmniVoice đọc → 6 Ghép tiếng → 7 agy kiểm tra (sửa tối đa 2 vòng) → 8 MP4 + ảnh bìa + caption
 ```
 
-## Cài đặt (Windows + card NVIDIA)
+## Chạy trên Windows (card NVIDIA): chỉ cần một file
 
-Cần có sẵn:
-1. **Python 3.11** ([python.org](https://www.python.org/downloads/)), nhớ tick *Add python.exe to PATH*.
-2. **Driver NVIDIA** mới (hỗ trợ CUDA 12.8).
-3. **Antigravity CLI (`agy`)**. Sau khi cài, mở *Command Prompt*, gõ `agy` và **đăng nhập Google một lần**.
-   Chế độ chạy tự động `agy -p` không tự đăng nhập được.
+Bấm đúp **`ShortsForge.bat`**. Lần đầu nó tự cài mọi thứ, mất khoảng 10–20 phút, rồi mở giao diện.
+Các lần sau nó mở thẳng giao diện.
 
-Rồi bấm đúp **`install_windows.bat`**. File này sẽ:
-- tạo môi trường `.venv`
-- cài PyTorch bản CUDA, Gradio, OmniVoice
-- tải font
-- cài ffmpeg nếu chưa có
-- chạy kiểm tra
+| Bước | Việc file .bat làm |
+|---|---|
+| 1 | Cài **Python 3.11** bằng winget nếu chưa có |
+| 2 | Cài **ffmpeg** bằng winget nếu chưa có |
+| 3 | Cài **agy** (Antigravity CLI) bằng lệnh cài chính thức của Google, dự phòng bằng winget |
+| 4 | Mở cửa sổ **đăng nhập agy** (chỉ lần đầu): đăng nhập Google, đóng cửa sổ đó, bấm phím bất kỳ để tiếp tục |
+| 5 | Tạo `.venv`, cài **PyTorch bản CUDA**, OmniVoice, Gradio |
+| 6 | Tải font |
+| 7 | Mở giao diện tại `http://127.0.0.1:7860` |
 
-Cài xong ffmpeg thì đóng cửa sổ và mở lại. Kiểm tra lại bất cứ lúc nào bằng:
-
-```bash
-.venv\Scripts\python cli.py check
-```
-
-## Tạo giọng đọc (một lần cho mỗi giọng)
-
-Mỗi ngôn ngữ cần một **giọng mẫu do người bản xứ đọc**: 10–20 giây, một người nói rõ, không nhạc nền.
-Chỉ dùng giọng của bạn hoặc của người đã đồng ý cho nhân bản giọng.
-
-```bash
-.venv\Scripts\python scripts\make_voice.py --lang vi --voice vi_nam --ref mau_vi.wav
-```
-
-```bash
-.venv\Scripts\python scripts\make_voice.py --lang ko --voice ko_nam --ref mau_ko.wav --ref-text "안녕하세요 ..."
-```
-
-Giọng được lưu vào `voices/<lang>/` kèm một file `.sample.wav` để nghe thử. Danh sách giọng của mỗi ngôn ngữ
-nằm trong `languages/<lang>.yaml`. Muốn thêm giọng thì thêm một dòng vào mục `voices` rồi chạy lệnh trên.
+Cần Windows 10/11 có **winget** (có sẵn trong *App Installer* của Microsoft Store), mạng internet,
+và driver NVIDIA mới. Nếu một bước báo **[LOI]**, làm theo dòng hướng dẫn hiện ra rồi bấm đúp lại file .bat.
+Muốn đăng nhập agy lại thì xoá file `.agy_login_ok` rồi chạy lại.
 
 ## Dùng
 
-Bấm đúp **`run.bat`**, trình duyệt mở `http://127.0.0.1:7860`:
+**Lần đầu: tạo giọng đọc** ở tab **Tạo giọng đọc**:
+1. Chọn ngôn ngữ của giọng.
+2. Tải lên hoặc thu âm **10–20 giây** giọng do người bản xứ đọc rõ ràng, không nhạc nền.
+3. Bấm **Tạo giọng** rồi nghe thử.
+
+Mỗi ngôn ngữ cần giọng mẫu riêng. Chỉ dùng giọng của bạn hoặc của người đã đồng ý cho nhân bản giọng.
+
+**Làm video** ở tab **Làm video**:
 1. Kéo thả một hoặc nhiều clip.
 2. Chọn **ngôn ngữ video** (Tiếng Việt, 한국어, English, 日本語, 中文) và **giọng đọc** (bấm *Nghe thử*).
 3. **Thời lượng**: để *Tự động* thì agy tự quyết theo nội dung, hoặc chọn mức tối đa.
@@ -71,6 +60,8 @@ Chạy không cần giao diện:
 .venv\Scripts\python cli.py run input\*.mp4 --lang vi --voice vi_nu --max-sec 90 --bgm assets\bgm\nhac.mp3
 ```
 
+Kiểm tra máy đã cài đủ chưa: `.venv\Scripts\python cli.py check`.
+
 Mỗi lần làm video là một thư mục trong `jobs/` (clip, `TASK.md` gửi agy, kết quả trong `out/`, nhật ký trong `logs/`).
 
 ## Chỉnh phong cách
@@ -87,13 +78,13 @@ Thêm ngôn ngữ mới: chép một file yaml trong `languages/`, đổi `code`
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| `agy chưa đăng nhập` | Mở cmd, gõ `agy`, đăng nhập Google, rồi chạy lại |
+| `agy chưa đăng nhập` | Xoá file `.agy_login_ok`, chạy lại `ShortsForge.bat` để đăng nhập lại |
 | agy chạy mãi không xong | Tăng `agy.run_timeout_sec` / `print_timeout` trong `settings.yaml`. Xem `jobs/<job>/logs/agy.log` |
 | `agy chưa tạo đúng kết quả sau khi sửa` | Lỗi cụ thể nằm trong thông báo và `jobs/<job>/FIX.md`. Có thể làm `STYLE.md` rõ hơn |
 | agy dừng để hỏi quyền | Giữ `agy.skip_permissions: true`, hoặc cho phép thư mục `jobs` trong cài đặt của agy |
-| `PyTorch không thấy GPU` | Cập nhật driver NVIDIA, chạy lại `install_windows.bat` |
-| `Chưa có giọng mẫu` | Chạy `scripts\make_voice.py` cho giọng đó |
-| Chữ hiện ô vuông | Font sai ngôn ngữ: chạy `scripts\download_fonts.py`, kiểm tra `fonts` trong yaml |
+| `PyTorch không thấy GPU` | Cập nhật driver NVIDIA, rồi chạy lại `ShortsForge.bat` |
+| `Chưa có giọng mẫu` | Tạo giọng đó ở tab **Tạo giọng đọc** |
+| Chữ hiện ô vuông | Thiếu font: chạy lại `ShortsForge.bat` khi có mạng, kiểm tra `fonts` trong yaml |
 
 ## Test
 

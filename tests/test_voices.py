@@ -1,0 +1,36 @@
+import shutil
+
+import pytest
+
+import shortsforge.lang as lang_mod
+import shortsforge.voices as voices_mod
+from shortsforge.config import LANG_DIR
+
+
+@pytest.fixture
+def tmp_langs(tmp_path, monkeypatch):
+    d = tmp_path / "languages"
+    shutil.copytree(LANG_DIR, d)
+    monkeypatch.setattr(lang_mod, "LANG_DIR", d)
+    monkeypatch.setattr(voices_mod, "LANG_DIR", d)
+    monkeypatch.setattr(lang_mod, "ROOT", tmp_path)
+    return d
+
+
+def test_create_new_voice_appends_to_yaml(tmp_langs, tmp_path, settings):
+    ref = tmp_path / "ref.wav"
+    ref.write_bytes(b"x")
+    out = voices_mod.create_voice("ko", "ko_nu_tre", "Nữ trẻ (ko)", ref, "", settings)
+    assert out.exists() and out == tmp_path / "voices/ko/ko_nu_tre.pt"
+    text = (tmp_langs / "ko.yaml").read_text(encoding="utf-8")
+    assert "ko_nu_tre" in text and "# đếm khối chữ Hangul" in text  # giữ nguyên chú thích
+    assert any(v["id"] == "ko_nu_tre" for v in lang_mod.load_lang("ko").voices)
+    voices_mod.create_voice("ko", "ko_nu_tre", "Nữ trẻ (ko)", ref, None, settings)  # tạo lại không nhân đôi
+    assert (tmp_langs / "ko.yaml").read_text(encoding="utf-8").count("ko_nu_tre,") == 1
+
+
+def test_bad_voice_id_rejected(tmp_langs, tmp_path, settings):
+    ref = tmp_path / "ref.wav"
+    ref.write_bytes(b"x")
+    with pytest.raises(ValueError):
+        voices_mod.create_voice("vi", "Giọng Nam!", "x", ref, None, settings)

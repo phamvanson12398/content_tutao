@@ -13,6 +13,7 @@ from shortsforge.jobs import Job
 from shortsforge.lang import list_langs, load_lang, reading_rate
 from shortsforge.pipeline import STATIONS, run_pipeline, update_script_and_revoice
 from shortsforge.tts import preview_voice
+from shortsforge.voices import create_voice
 
 SETTINGS = load_settings()
 LANGS = {l.code: l for l in list_langs()}
@@ -27,7 +28,7 @@ TABLE_HEADERS = ["id", "bắt đầu", "kết thúc", "lời đọc", "đọc?",
 
 
 def voice_choices(code: str):
-    lang = LANGS[code]
+    lang = load_lang(code)  # đọc lại để thấy giọng vừa tạo
     choices = [(v["label"] + ("" if lang.voice_path(v["id"]).exists() else " (chưa tạo)"), v["id"])
                for v in lang.voices]
     return gr.update(choices=choices, value=choices[0][1] if choices else None)
@@ -145,38 +146,73 @@ def on_preview(lang_code, voice_id):
         raise gr.Error(str(e)) from e
 
 
+def on_create_voice(code, voice_id, label, ref_audio, ref_text):
+    if not ref_audio:
+        raise gr.Error("Hãy tải lên file giọng mẫu.")
+    try:
+        create_voice(code, voice_id, label, Path(ref_audio), ref_text, SETTINGS)
+        lang = load_lang(code)
+        tmp = Path(SETTINGS["jobs_dir"]) / f"_preview_{code}_{voice_id}.wav"
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        sample = preview_voice(lang, voice_id.strip().lower(), SETTINGS, tmp)
+    except Exception as e:
+        raise gr.Error(str(e)) from e
+    return str(sample), f"Đã tạo giọng **{voice_id}** cho {lang.name}. Quay lại tab Làm video và chọn giọng này."
+
+
 def build_ui() -> gr.Blocks:
     first = "vi" if "vi" in LANGS else next(iter(LANGS))
+    lang_choices = [(l.name, l.code) for l in LANGS.values()]
     with gr.Blocks(title="ShortsForge") as demo:
         gr.Markdown("# ShortsForge\nThả clip, chọn ngôn ngữ, bấm **Tạo video**. agy dựng hình, OmniVoice đọc lời.")
         job_path = gr.State("")
-        with gr.Row():
-            with gr.Column(scale=1):
-                files = gr.File(label="1. Clip nguồn (kéo thả MP4)", file_count="multiple",
-                                file_types=[".mp4", ".mov", ".mkv", ".webm"])
-                lang = gr.Dropdown(label="Ngôn ngữ video", value=first,
-                                   choices=[(l.name, l.code) for l in LANGS.values()])
-                with gr.Row():
-                    voice = gr.Dropdown(label="Giọng đọc", scale=3)
-                    btn_prev = gr.Button("Nghe thử", scale=1)
-                preview = gr.Audio(label="Giọng mẫu", interactive=False)
-                duration = gr.Dropdown(label="Thời lượng", choices=list(DURATIONS),
-                                       value=next(iter(DURATIONS)),
-                                       info="Để Tự động thì agy giữ trọn từng câu chuyện và chỉ cắt đoạn thừa.")
-                use_qa = gr.Checkbox(label="Cho agy xem lại bản cuối và tự sửa", value=SETTINGS["qa"]["enabled"])
-                btn_run = gr.Button("Tạo video", variant="primary", size="lg")
-            with gr.Column(scale=1):
-                prog = gr.Markdown(render_progress({}), label="Tiến độ")
-                video = gr.Video(label="Video hoàn chỉnh", height=560)
-                files_out = gr.File(label="Tải về", file_count="multiple")
-        notes = gr.Markdown()
-        with gr.Accordion("Lời đọc: sửa từng câu rồi bấm đọc lại", open=False):
-            table = gr.Dataframe(headers=TABLE_HEADERS, datatype=["number", "number", "number", "str", "str", "str"],
-                                 interactive=True, wrap=True)
-            gr.Markdown("Sửa chữ hoặc thời gian. Cột **đọc?** ghi `có` hoặc `không`. Chỉ các câu đã sửa được đọc lại.")
-            btn_revoice = gr.Button("Lưu, đọc lại câu đã sửa và ghép lại", variant="primary")
-        with gr.Accordion("Nhật ký agy", open=False):
-            log = gr.Textbox(lines=16, max_lines=16, show_label=False, autoscroll=True)
+        with gr.Tab("Làm video"):
+            with gr.Row():
+                with gr.Column(scale=1):
+                    files = gr.File(label="1. Clip nguồn (kéo thả MP4)", file_count="multiple",
+                                    file_types=[".mp4", ".mov", ".mkv", ".webm"])
+                    lang = gr.Dropdown(label="Ngôn ngữ video", value=first, choices=lang_choices)
+                    with gr.Row():
+                        voice = gr.Dropdown(label="Giọng đọc", scale=3)
+                        btn_prev = gr.Button("Nghe thử", scale=1)
+                    preview = gr.Audio(label="Giọng mẫu", interactive=False)
+                    duration = gr.Dropdown(label="Thời lượng", choices=list(DURATIONS),
+                                           value=next(iter(DURATIONS)),
+                                           info="Để Tự động thì agy giữ trọn từng câu chuyện và chỉ cắt đoạn thừa.")
+                    use_qa = gr.Checkbox(label="Cho agy xem lại bản cuối và tự sửa", value=SETTINGS["qa"]["enabled"])
+                    btn_run = gr.Button("Tạo video", variant="primary", size="lg")
+                with gr.Column(scale=1):
+                    prog = gr.Markdown(render_progress({}), label="Tiến độ")
+                    video = gr.Video(label="Video hoàn chỉnh", height=560)
+                    files_out = gr.File(label="Tải về", file_count="multiple")
+            notes = gr.Markdown()
+            with gr.Accordion("Lời đọc: sửa từng câu rồi bấm đọc lại", open=False):
+                table = gr.Dataframe(headers=TABLE_HEADERS,
+                                     datatype=["number", "number", "number", "str", "str", "str"],
+                                     interactive=True, wrap=True)
+                gr.Markdown("Sửa chữ hoặc thời gian. Cột **đọc?** ghi `có` hoặc `không`. Chỉ các câu đã sửa được đọc lại.")
+                btn_revoice = gr.Button("Lưu, đọc lại câu đã sửa và ghép lại", variant="primary")
+            with gr.Accordion("Nhật ký agy", open=False):
+                log = gr.Textbox(lines=16, max_lines=16, show_label=False, autoscroll=True)
+
+        with gr.Tab("Tạo giọng đọc"):
+            gr.Markdown(
+                "Mỗi ngôn ngữ cần một **giọng mẫu do người bản xứ đọc**: 10–20 giây, một người nói rõ, "
+                "không nhạc nền. Chỉ dùng giọng của bạn hoặc của người đã đồng ý cho nhân bản giọng.")
+            with gr.Row():
+                with gr.Column():
+                    v_lang = gr.Dropdown(label="Ngôn ngữ của giọng", value=first, choices=lang_choices)
+                    v_id = gr.Textbox(label="Tên giọng (chữ thường, không dấu)", value="vi_nam",
+                                      info="Trùng tên có sẵn thì tạo lại giọng đó; tên mới thì thêm vào danh sách.")
+                    v_label = gr.Textbox(label="Tên hiển thị", value="Nam (vi)")
+                    v_audio = gr.Audio(label="File giọng mẫu (tải lên hoặc thu âm)", type="filepath",
+                                       sources=["upload", "microphone"])
+                    v_text = gr.Textbox(label="Lời trong file mẫu (không bắt buộc)", lines=2,
+                                        info="Bỏ trống thì OmniVoice tự nghe.")
+                    btn_voice = gr.Button("Tạo giọng", variant="primary")
+                with gr.Column():
+                    v_msg = gr.Markdown()
+                    v_sample = gr.Audio(label="Nghe thử giọng vừa tạo", interactive=False)
 
         demo.load(voice_choices, inputs=lang, outputs=voice)
         lang.change(voice_choices, inputs=lang, outputs=voice)
@@ -184,6 +220,9 @@ def build_ui() -> gr.Blocks:
         btn_run.click(on_run, inputs=[files, lang, voice, duration, use_qa],
                       outputs=[prog, log, video, files_out, table, notes, job_path])
         btn_revoice.click(on_revoice, inputs=[job_path, table], outputs=[video, files_out, table])
+        v_lang.change(lambda c: (f"{c}_nam", f"Nam ({c})"), inputs=v_lang, outputs=[v_id, v_label])
+        btn_voice.click(on_create_voice, inputs=[v_lang, v_id, v_label, v_audio, v_text],
+                        outputs=[v_sample, v_msg]).then(voice_choices, inputs=lang, outputs=voice)
     return demo
 
 

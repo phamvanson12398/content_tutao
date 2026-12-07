@@ -50,10 +50,10 @@ class OmniVoiceEngine:
                 import torch
                 from omnivoice import OmniVoice
             except ImportError as e:
-                raise TTSError("Chưa cài OmniVoice. Chạy lại install_windows.bat.") from e
+                raise TTSError("Chưa cài OmniVoice. Chạy lại ShortsForge.bat.") from e
             if self.cfg["device"].startswith("cuda") and not torch.cuda.is_available():
                 raise TTSError("PyTorch không thấy GPU NVIDIA. Kiểm tra driver, hoặc cài lại torch bản CUDA "
-                               "(install_windows.bat).")
+                               "(chạy lại ShortsForge.bat).")
             self._models[model_id] = OmniVoice.from_pretrained(
                 model_id, device_map=self.cfg["device"], dtype=getattr(torch, self.cfg["dtype"]))
         return self._models[model_id]
@@ -62,7 +62,7 @@ class OmniVoiceEngine:
         key = str(path)
         if key not in self._prompts:
             if not path.exists():
-                raise TTSError(f"Chưa có giọng mẫu {path}. Tạo bằng: python scripts/make_voice.py --help")
+                raise TTSError(f"Chưa có giọng mẫu {path}. Tạo bằng: tab Tạo giọng đọc trong giao diện")
             from omnivoice import VoiceClonePrompt
             self._prompts[key] = VoiceClonePrompt.load(str(path))
         return self._prompts[key]
@@ -92,6 +92,11 @@ class FakeEngine:
         t = np.arange(int(SR * dur)) / SR
         tone = 0.25 * np.sin(2 * np.pi * 180 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 3 * t))
         return np.concatenate([np.zeros(int(SR * 0.05)), tone, np.zeros(int(SR * 0.05))]).astype(np.float32)
+
+    def make_prompt(self, ref_audio: Path, ref_text: str | None, out: Path, model_id: str) -> Path:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(b"fake-voice-prompt")
+        return out
 
 
 _ENGINE = None
