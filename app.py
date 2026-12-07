@@ -1,9 +1,13 @@
 """Giao diện ShortsForge. Chạy: python app.py rồi mở http://127.0.0.1:7860"""
 from __future__ import annotations
 
+import html
+import inspect
 import queue
 import threading
+import time
 import traceback
+from datetime import datetime
 from pathlib import Path
 
 import gradio as gr
@@ -60,6 +64,42 @@ def render_progress(state: dict) -> str:
     return "\n\n".join(rows)
 
 
+CSS = """
+.sf-status {display:flex; align-items:center; gap:12px; padding:12px 16px; border-radius:10px;
+  font-size:16px; font-weight:600; border:1px solid #d0d7de;}
+.sf-run {background:#fff8e1; border-color:#f5c518;}
+.sf-ok {background:#e8f5e9; border-color:#4caf50;}
+.sf-fail {background:#ffebee; border-color:#e53935;}
+.sf-spin {width:22px; height:22px; border:3px solid #f5c518; border-top-color:transparent;
+  border-radius:50%; animation:sf-rot .8s linear infinite; flex:none;}
+@keyframes sf-rot {to {transform:rotate(360deg);}}
+.sf-time {margin-left:auto; font-variant-numeric:tabular-nums; opacity:.75;}
+"""
+
+
+def _clock(sec: float) -> str:
+    sec = int(sec)
+    return f"{sec // 3600:d}:{sec // 60 % 60:02d}:{sec % 60:02d}" if sec >= 3600 else f"{sec // 60:02d}:{sec % 60:02d}"
+
+
+def render_status(kind: str, text: str, elapsed: float | None = None) -> str:
+    """Thanh trạng thái: kind = idle | run | ok | fail."""
+    if kind == "idle":
+        return '<div class="sf-status">Sẵn sàng. Thả clip rồi bấm <b>&nbsp;Tạo video</b>.</div>'
+    icon = {"run": '<div class="sf-spin"></div>', "ok": "✅", "fail": "❌"}[kind]
+    t = f'<span class="sf-time">⏱ {_clock(elapsed)}</span>' if elapsed is not None else ""
+    return f'<div class="sf-status sf-{kind}">{icon}<span>{html.escape(text)}</span>{t}</div>'
+
+
+def current_step(state: dict) -> str:
+    running = [n for n, (st, _) in state.items() if st == "run"]
+    if not running:
+        return "Đang khởi động…"
+    n = max(running)
+    msg = state[n][1]
+    return f"Đang chạy {n}/8: {STATIONS[n]}" + (f" · {msg[:80]}" if msg else "")
+
+
 def script_table(job: Job):
     script = job.load_json("voice_script.json")
     lang = job.lang
@@ -97,6 +137,13 @@ def on_run(files, lang_code, voice_id, duration_label, use_qa):
     state: dict = {}
     log_lines: list[str] = []
     result: dict = {}
+    start = time.time()
+
+    def add_log(text: str, stamp: bool = True) -> None:
+        line = f"[{datetime.now():%H:%M:%S}] {text}\n" if stamp else text
+        log_lines.append(line)
+        del log_lines[:-400]
+        print(line, end="", flush=True)  # hiện cả trong cửa sổ đen của ShortsForge.bat
 
     def progress(station, status, msg):
         events.put((station, status, msg))
@@ -112,29 +159,45 @@ def on_run(files, lang_code, voice_id, duration_label, use_qa):
         finally:
             events.put(None)
 
+    def log_text() -> str:
+        return "".join(log_lines)[-20000:]
+
+    add_log(f"Bắt đầu: {len(clips)} clip, ngôn ngữ {lang_code}, giọng {voice_id}, thời lượng {duration_label}")
     threading.Thread(target=worker, daemon=True).start()
-    yield render_progress(state), "", None, None, None, "", None
+    keep = (gr.update(),) * 5
+    yield (render_status("run", "Đang khởi động…", 0), render_progress(state), log_text(),
+           None, None, None, "", None)
     while True:
-        item = events.get()
+        try:
+            item = events.get(timeout=1)  # mỗi giây cập nhật đồng hồ dù chưa có tin mới
+        except queue.Empty:
+            yield (render_status("run", current_step(state), time.time() - start), gr.update(), gr.update(),
+                   *keep)
+            continue
         if item is None:
             break
         station, status, msg = item
         if station == 0:
-            log_lines.append(msg)
-            del log_lines[:-200]
+            add_log(msg, stamp=False)
         else:
             state[station] = (status, msg)
-            if status in ("ok", "fail", "skip") or station == 1:
-                log_lines.append(f"\n[{STATIONS[station]}] {status} {msg}\n")
-        yield render_progress(state), "".join(log_lines)[-6000:], gr.update(), gr.update(), gr.update(), gr.update(), gr.update()
+            word = {"run": "▶", "ok": "✔", "fail": "✖", "skip": "↷"}.get(status, status)
+            add_log(f"{word} {station}. {STATIONS[station]}" + (f": {msg}" if msg else ""))
+        yield (render_status("run", current_step(state), time.time() - start), render_progress(state),
+               log_text(), *keep)
 
+    elapsed = time.time() - start
     if "error" in result:
-        log_lines.append("\n\n" + result["trace"])
-        yield render_progress(state), "".join(log_lines)[-6000:], None, None, None, "", None
+        add_log("LỖI: " + result["error"])
+        add_log(result["trace"], stamp=False)
+        yield (render_status("fail", "Lỗi: " + result["error"][:160], elapsed), render_progress(state),
+               log_text(), None, None, None, "", None)
         raise gr.Error(result["error"][:500])
     job = Job(result["out"]["job"])
-    yield (render_progress(state), "".join(log_lines)[-6000:], str(job.final), outputs(job),
-           script_table(job), notes_md(job), str(job.path))
+    add_log(f"Xong sau {_clock(elapsed)}. Video: {job.final}")
+    add_log(f"Nhật ký đầy đủ: {job.log_dir}")
+    yield (render_status("ok", "Xong! Video đã sẵn sàng bên dưới.", elapsed), render_progress(state), log_text(),
+           str(job.final), outputs(job), script_table(job), notes_md(job), str(job.path))
 
 
 def on_revoice(job_path, table):
@@ -208,11 +271,37 @@ def on_create_voice(mode, code, voice_id, label, ref_audio, ref_text, *picks):
     return str(sample), f"Đã tạo giọng **{voice_id}** cho {lang.name}. Quay lại tab Làm video và chọn giọng này."
 
 
+class _Busy:
+    """Bấm nút: đổi chữ nút thành 'Đang…' và khoá lại, rồi mới chạy việc chính."""
+
+    def __init__(self, btn, label):
+        self.btn, self.label = btn, label
+
+    def click(self, fn, inputs, outputs):
+        return self.btn.click(lambda: gr.update(value=self.label, interactive=False), outputs=self.btn,
+                              queue=False).then(fn, inputs=inputs, outputs=outputs)
+
+
+def busy(btn, label, _old=""):
+    return _Busy(btn, label)
+
+
+def idle(btn, label):
+    """Tham số cho .then(): trả nút về như cũ (chạy cả khi bước trước lỗi)."""
+    return (lambda: gr.update(value=label, interactive=True), None, btn)
+
+
+_TB = inspect.signature(gr.Textbox.__init__).parameters
+COPY_KW = ({"buttons": ["copy"]} if "buttons" in _TB else {"show_copy_button": True} if "show_copy_button" in _TB else {})
+
+
 def build_ui() -> gr.Blocks:
     first = "vi" if "vi" in LANGS else next(iter(LANGS))
     lang_choices = [(l.name, l.code) for l in LANGS.values()]
-    with gr.Blocks(title="ShortsForge") as demo:
+    css_kw = {"css": CSS} if "css" in inspect.signature(gr.Blocks.__init__).parameters else {}
+    with gr.Blocks(title="ShortsForge", **css_kw) as demo:
         gr.Markdown("# ShortsForge\nThả clip, chọn ngôn ngữ, bấm **Tạo video**. agy dựng hình, OmniVoice đọc lời.")
+        status = gr.HTML(render_status("idle", ""))
         job_path = gr.State("")
         with gr.Tab("Làm video"):
             with gr.Row():
@@ -229,6 +318,9 @@ def build_ui() -> gr.Blocks:
                                            info="Để Tự động thì agy giữ trọn từng câu chuyện và chỉ cắt đoạn thừa.")
                     use_qa = gr.Checkbox(label="Cho agy xem lại bản cuối và tự sửa", value=SETTINGS["qa"]["enabled"])
                     btn_run = gr.Button("Tạo video", variant="primary", size="lg")
+                    log = gr.Textbox(label="Nhật ký (log) chạy trực tiếp", lines=18, max_lines=18,
+                                     autoscroll=True, **COPY_KW,
+                                     placeholder="Bấm Tạo video: các bước và output của agy hiện ở đây.")
                 with gr.Column(scale=1):
                     prog = gr.Markdown(render_progress({}), label="Tiến độ")
                     video = gr.Video(label="Video hoàn chỉnh", height=560)
@@ -240,8 +332,6 @@ def build_ui() -> gr.Blocks:
                                      interactive=True, wrap=True)
                 gr.Markdown("Sửa chữ hoặc thời gian. Cột **đọc?** ghi `có` hoặc `không`. Chỉ các câu đã sửa được đọc lại.")
                 btn_revoice = gr.Button("Lưu, đọc lại câu đã sửa và ghép lại", variant="primary")
-            with gr.Accordion("Nhật ký agy", open=False):
-                log = gr.Textbox(lines=16, max_lines=16, show_label=False, autoscroll=True)
 
         with gr.Tab("Tạo giọng đọc"):
             gr.Markdown(
@@ -274,17 +364,26 @@ def build_ui() -> gr.Blocks:
 
         demo.load(voice_choices, inputs=lang, outputs=voice)
         lang.change(voice_choices, inputs=lang, outputs=voice)
-        btn_prev.click(on_preview, inputs=[lang, voice, job_path], outputs=preview)
-        btn_run.click(on_run, inputs=[files, lang, voice, duration, use_qa],
-                      outputs=[prog, log, video, files_out, table, notes, job_path])
-        btn_revoice.click(on_revoice, inputs=[job_path, table], outputs=[video, files_out, table])
+        busy(btn_prev, "⏳ Đang đọc…", "Nghe thử").click(
+            on_preview, inputs=[lang, voice, job_path], outputs=preview).then(
+            *idle(btn_prev, "Nghe thử"))
+        busy(btn_run, "⏳ Đang tạo video…", "Tạo video").click(
+            on_run, inputs=[files, lang, voice, duration, use_qa],
+            outputs=[status, prog, log, video, files_out, table, notes, job_path]).then(
+            *idle(btn_run, "Tạo video"))
+        busy(btn_revoice, "⏳ Đang đọc lại…", "").click(
+            on_revoice, inputs=[job_path, table], outputs=[video, files_out, table]).then(
+            *idle(btn_revoice, "Lưu, đọc lại câu đã sửa và ghép lại"))
         v_mode.change(lambda m: (gr.update(visible=m == MODE_DESIGN), gr.update(visible=m == MODE_CLONE)),
                       inputs=v_mode, outputs=[g_design, g_clone])
         v_lang.change(lambda c: (f"{c}_nam_2", f"Nam 2 ({c})"), inputs=v_lang, outputs=[v_id, v_label])
-        btn_voice.click(on_create_voice, inputs=[v_mode, v_lang, v_id, v_label, v_audio, v_text, *picks],
-                        outputs=[v_sample, v_msg]).then(voice_choices, inputs=lang, outputs=voice)
+        busy(btn_voice, "⏳ Đang tạo giọng (lần đầu nạp model hơi lâu)…", "").click(
+            on_create_voice, inputs=[v_mode, v_lang, v_id, v_label, v_audio, v_text, *picks],
+            outputs=[v_sample, v_msg]).then(*idle(btn_voice, "Tạo giọng")).then(
+            voice_choices, inputs=lang, outputs=voice)
     return demo
 
 
 if __name__ == "__main__":
-    build_ui().queue().launch(server_name="127.0.0.1", server_port=7860, inbrowser=True)
+    launch_kw = {"css": CSS} if "css" in inspect.signature(gr.Blocks.launch).parameters else {}
+    build_ui().queue().launch(server_name="127.0.0.1", server_port=7860, inbrowser=True, **launch_kw)

@@ -19,6 +19,11 @@ out = Path("out")
 out.mkdir(exist_ok=True)
 DUR = 6.0
 print("fake agy: đang làm việc…", flush=True)
+if os.environ.get("FAKE_AGY_SLEEP"):  # chạy chậm để xem giao diện lúc đang chạy
+    import time
+    for i in range(int(os.environ["FAKE_AGY_SLEEP"])):
+        print(f"fake agy: đang xem clip… {i + 1}s", flush=True)
+        time.sleep(1)
 
 
 def make_video():
