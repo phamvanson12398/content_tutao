@@ -24,7 +24,7 @@ Các lần sau nó mở thẳng giao diện.
 | 2 | Cài **ffmpeg** bằng winget nếu chưa có |
 | 3 | Cài **agy** (Antigravity CLI) bằng lệnh cài chính thức của Google, dự phòng bằng winget |
 | 4 | Mở cửa sổ **đăng nhập agy** (chỉ lần đầu): đăng nhập Google, đóng cửa sổ đó, bấm phím bất kỳ để tiếp tục |
-| 5 | Tạo `.venv`, cài **PyTorch bản CUDA**, OmniVoice, Gradio |
+| 5 | Tạo `.venv`, cài **PyTorch bản CUDA hợp với card** (GTX 10xx như 1080 Ti dùng CUDA 12.6, RTX 20xx trở lên dùng 12.8), OmniVoice, Gradio |
 | 6 | Tải font |
 | 7 | Mở giao diện tại `http://127.0.0.1:7860` |
 
@@ -82,7 +82,9 @@ Thêm ngôn ngữ mới: chép một file yaml trong `languages/`, đổi `code`
 | agy chạy mãi không xong | Tăng `agy.run_timeout_sec` / `print_timeout` trong `settings.yaml`. Xem `jobs/<job>/logs/agy.log` |
 | `agy chưa tạo đúng kết quả sau khi sửa` | Lỗi cụ thể nằm trong thông báo và `jobs/<job>/FIX.md`. Có thể làm `STYLE.md` rõ hơn |
 | agy dừng để hỏi quyền | Giữ `agy.skip_permissions: true`, hoặc cho phép thư mục `jobs` trong cài đặt của agy |
-| `PyTorch không thấy GPU` | Cập nhật driver NVIDIA, rồi chạy lại `ShortsForge.bat` |
+| `PyTorch không thấy GPU` | Cập nhật driver NVIDIA, rồi chạy lại `ShortsForge.bat` (nó tự cài lại PyTorch hợp với card) |
+| Card GTX 10xx đọc chậm | Bình thường: card đời cũ chạy float32. Giảm `tts.num_step` xuống 16 trong `settings.yaml` để nhanh hơn |
+| `No module named 'triton'` | Giữ `tts.attn_implementation: sdpa` trong `settings.yaml` |
 | `Chưa có giọng mẫu` | Tạo giọng đó ở tab **Tạo giọng đọc** |
 | Chữ hiện ô vuông | Thiếu font: chạy lại `ShortsForge.bat` khi có mạng, kiểm tra `fonts` trong yaml |
 

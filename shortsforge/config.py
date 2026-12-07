@@ -28,7 +28,7 @@ DEFAULTS: dict = {
     "tts": {
         "model": "k2-fsa/OmniVoice",
         "device": "cuda:0",
-        "dtype": "float16",
+        "dtype": "auto",
         "num_step": 32,
         "fill_ratio": 0.96,
         "attn_implementation": "sdpa",

@@ -14,7 +14,7 @@ agy:
 tts:
   model: k2-fsa/OmniVoice      # mặc định cho mọi ngôn ngữ; languages/<code>.yaml có thể ghi đè bằng tts_model
   device: cuda:0
-  dtype: float16
+  dtype: auto                  # auto: float16 cho RTX, float32 cho card đời cũ như GTX 1080 Ti
   num_step: 32                 # 16 = nhanh hơn, chất lượng thấp hơn một chút
   fill_ratio: 0.96             # câu đọc dài bằng 96% ô thời gian, chừa khoảng nghỉ ngắn
   attn_implementation: sdpa    # giữ sdpa trên Windows; flex_attention cần triton (không có bản chính thức cho Windows)

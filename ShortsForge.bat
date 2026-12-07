@@ -87,23 +87,30 @@ if errorlevel 1 goto venv_fail
 :venv_ok
 set "VPY=%ROOT%.venv\Scripts\python.exe"
 
+rem Card doi cu (GTX 10xx, compute < 7.5) can PyTorch ban CUDA 12.6; RTX 20xx tro len dung 12.8
+set "TORCH_INDEX=https://download.pytorch.org/whl/cu126"
+for /f "delims=" %%i in ('call "%PYEXE%" scripts\check_torch.py index 2^>nul') do set "TORCH_INDEX=%%i"
+echo [5/7] Ban PyTorch cho card nay: %TORCH_INDEX%
+
 set "NEED_INSTALL=1"
 if exist ".venv\installed.ok" fc /b requirements.txt ".venv\installed.ok" >nul 2>nul && set "NEED_INSTALL=0"
 if "%NEED_INSTALL%"=="0" goto torch_check
 
 echo [5/7] Cai thu vien (PyTorch CUDA, OmniVoice, Gradio) - lau nhat o buoc nay ...
 "%VPY%" -m pip install --upgrade pip
-"%VPY%" -m pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128
+"%VPY%" -m pip install torch==2.8.0 torchaudio==2.8.0 --index-url %TORCH_INDEX%
 if errorlevel 1 goto pip_fail
 "%VPY%" -m pip install -r requirements.txt
 if errorlevel 1 goto pip_fail
 
 :torch_check
-"%VPY%" -c "import torch,sys; sys.exit(0 if torch.version.cuda else 1)" >nul 2>nul
+"%VPY%" scripts\check_torch.py verify
 if not errorlevel 1 goto torch_ok
-echo [5/7] Cai lai PyTorch ban CUDA ...
-"%VPY%" -m pip install --force-reinstall torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128
+echo [5/7] PyTorch dang cai khong hop voi card, cai lai ban %TORCH_INDEX% ...
+"%VPY%" -m pip install --force-reinstall --no-deps torch==2.8.0 torchaudio==2.8.0 --index-url %TORCH_INDEX%
 if errorlevel 1 goto pip_fail
+"%VPY%" scripts\check_torch.py verify
+if errorlevel 1 echo [!] PyTorch van chua dung duoc GPU. Cap nhat driver NVIDIA roi chay lai file nay.
 :torch_ok
 copy /y requirements.txt ".venv\installed.ok" >nul
 echo [5/7] Thu vien: OK

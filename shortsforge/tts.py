@@ -36,6 +36,20 @@ def trim_silence(audio: np.ndarray, sr: int = SR, thresh_db: float = -42.0, pad_
     return audio[start:end]
 
 
+def pick_dtype(torch, cfg: dict):
+    """float16 cho card từ RTX 20xx trở lên. Card đời cũ (GTX 10xx, compute < 7.0) tính float16 rất chậm
+    nên dùng float32."""
+    name = str(cfg.get("dtype", "auto"))
+    if name != "auto":
+        return getattr(torch, name)
+    dev = str(cfg.get("device", "cuda:0"))
+    if dev.startswith("cuda") and torch.cuda.is_available():
+        idx = int(dev.split(":")[1]) if ":" in dev else 0
+        major, _ = torch.cuda.get_device_capability(idx)
+        return torch.float16 if major >= 7 else torch.float32
+    return torch.float32
+
+
 def force_attention(model, attn: str = "sdpa") -> None:
     """Không dùng flex_attention khi đọc.
 
@@ -71,7 +85,7 @@ class OmniVoiceEngine:
                 raise TTSError("PyTorch không thấy GPU NVIDIA. Kiểm tra driver, hoặc cài lại torch bản CUDA "
                                "(chạy lại ShortsForge.bat).")
             attn = self.cfg.get("attn_implementation", "sdpa")
-            kwargs = {"device_map": self.cfg["device"], "dtype": getattr(torch, self.cfg["dtype"])}
+            kwargs = {"device_map": self.cfg["device"], "dtype": pick_dtype(torch, self.cfg)}
             try:
                 model = OmniVoice.from_pretrained(model_id, attn_implementation=attn, **kwargs)
             except (TypeError, ValueError):
