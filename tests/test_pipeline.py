@@ -155,7 +155,7 @@ def test_rewind_segments_with_same_title_count_as_one_story():
              {"seg": 2, "freeze": 1, "t": [0, 2.5], "type": "zoom", "box": [0.4, 0.4, 0.2, 0.2]},
              {"seg": 2, "freeze": 1, "t": [0.5, 2.5], "type": "circle", "at": [0.5, 0.5]},
              {"seg": 2, "freeze": 1, "t": [0.5, 2.5], "type": "circle", "at": [0.3, 0.5]},
-             {"seg": 2, "t": [6, 9], "type": "chat", "messages": [{"side": "left", "text": "ơ"}]}]
+             {"seg": 2, "t": [6, 9], "type": "chat", "messages": [{"side": "left", "text": "ơ", "at": 6}]}]
     plan = {"lang": "vi", "duration_reason": "x", "segments": [s1, s2], "items": items,
             "thumbnail": {"seg": 1, "t": 1}, "publish": {"title": "", "caption": "", "hashtags": []}}
     assert check_plan(plan, {"input/a.mp4": 10}, 180) == []  # zoom + 2 vòng cùng lúc là hợp lệ

@@ -39,7 +39,7 @@ ngữ video. Không dịch máy từng chữ.
 | 6. Minh hoạ | **Vẽ đường màu** (`draw`) lên hình để dựng lại vật vô hình / đường đi | "그러니까 … 이런 모양으로…" → *Tức là … theo kiểu thế này* |
 
 Sau đó mới tới phần đối thoại (thoại cảm xúc, bong bóng, ô chat) và kết luận / bài học.
-Ở câu chuyện hành động (xe tạt đầu): **mũi tên** chỉ xe sai ngay khi nó bắt đầu lấn, **zoom + khoanh** chiếc xe
+Ở câu chuyện hành động (xe tạt đầu): **mũi tên** chỉ vào chiếc xe sai ngay khi nó bắt đầu lấn, **zoom + khoanh** chiếc xe
 đó, thêm **lời tưởng tượng** cạnh xe (`aside`: "Xe gì thế này?", cảnh sát: "Dừng lại~").
 
 Giọng phân tích: **nói chuyện trực tiếp với người xem** (các bạn, nhìn đây, thấy không), giải thích
@@ -83,8 +83,10 @@ title_bottom = video_y - 30            # tiêu đề bám sát phía trên video
 - Clip ngang 16:9 (camera hành trình): **cắt bớt hai bên còn khoảng 4:3** (giữ phần giữa,
   nơi có hành động) → video 1080×810, nằm ở y 555 → 1365.
 - Clip gần vuông: giữ nguyên tỉ lệ, ví dụ 1:1 → 1080×1080.
-- Clip dọc: cắt về 1080×1200 (tối đa), giữ phần có hành động.
-- Phần trắng **phía dưới** để trống, không đặt chữ, vì TikTok/Shorts đặt caption và nút ở đó.
+- Clip dọc (quay bằng điện thoại, hẹp hơn 0.9): tiêu đề ở trên cùng, **video chạy từ ngay dưới tiêu đề
+  xuống tận đáy màn hình** (1080×1590, y 330 → 1920), không để khoảng trắng phía dưới. Phần thừa trên/dưới của
+  khung gốc bị cắt; dùng `crop_y` (0–1, mặc định 0.5) để giữ phần có hành động.
+- Chữ (lời dẫn, thoại) luôn nằm **trên mốc y 1560**, vì dưới đó TikTok/Shorts đặt caption và nút.
 - Vị trí tiêu đề **đổi theo chiều cao video của từng câu chuyện**: luôn bám ngay phía trên video.
 
 ## 5. Chữ
@@ -125,7 +127,14 @@ giống các kênh tổng hợp camera hành trình:
 - 2–5 tin, mỗi tin ngắn (dưới 40 ký tự Latin hoặc 20 ký tự Hàn/Nhật/Trung), giọng nói đời thường.
 - `side: left` = người trong clip (tài xế khác, người đi đường), `side: right` = chủ xe quay camera.
   Có thể ghi `name` cho người nói; `title` là tên cuộc trò chuyện (tuỳ chọn).
-- Mỗi tin hiện khoảng 1,5–2,5 giây: `t` của ô chat ≈ số tin × 2 giây.
+- **Mỗi tin hiện đúng lúc người trong clip nói câu đó**: ghi `at` (giây trong clip gốc; trong dừng hình là giây
+  kể từ lúc dừng) cho từng tin. Nghe tiếng gốc, đối chiếu `work/transcripts/<tên clip>.txt` (lời thoại kèm mốc
+  giây do máy nghe, nếu có). `at` tăng dần.
+- `t` của ô chat bắt đầu đúng lúc tin đầu (≤ 0,6 giây trước) và kết thúc 1,5–3 giây sau tin cuối.
+- Trong lúc ô chat hiện, người trong clip đang nói nên **lời dẫn có đọc phải im** (code kiểm tra). Muốn có chữ
+  dẫn cùng lúc thì đặt `"voice": false`.
+- Nếu trong clip không có lời thoại nghe được (chỉ dựng suy nghĩ), đặt ô chat vào khoảng lặng giữa hai câu dẫn,
+  mỗi tin cách nhau 1,5–2,5 giây.
 - `pos: top` (mặc định) hoặc `bottom`. Chọn chỗ không che hành động chính.
 - Nội dung phải khớp chuyện thật trong clip (nghe tiếng gốc). Không bịa tình tiết sai sự thật về người thật.
 
@@ -134,10 +143,14 @@ giống các kênh tổng hợp camera hành trình:
 **ai sai ở đâu**. Mỗi câu chuyện thường có 2–4 lần nhấn mạnh, đi kèm một câu `narration` giải thích.
 - **Vòng tròn đỏ** (`circle`, `at` = tâm, `r` = bán kính theo tỉ lệ chiều ngang, `dashed` tuỳ chọn):
   khoanh vật nhỏ khó thấy (dây câu, đèn tín hiệu, biển báo, xe ở xa), hiện 1,5–3 giây. Vòng tự vẽ dần trong 0,3 giây.
-- **Mũi tên đỏ** (`arrow`, `from` → `to`): chỉ hướng xe tạt đầu, lấn làn, đường đi sai. Mũi tên tự kéo dài trong 0,3 giây.
+- **Mũi tên đỏ** (`arrow`, `to` = điểm trên **vật**): mũi tên chỉ dùng để **chỉ vào một vật** (chiếc xe sai,
+  người, biển báo, đèn, ổ gà). Code vẽ mũi tên ngắn, đầu mũi dừng ngay trước vật và nhấp nhô nhẹ. `from` (tuỳ chọn)
+  chỉ để chọn mũi tên đến từ phía nào; `r` (tuỳ chọn) = bán kính vòng tròn đang khoanh vật đó để mũi tên dừng
+  ngoài vòng. `to` phải nằm **đúng trên vật** ở giây đó (xem ảnh lưới), không chỉ vào mặt đường trống.
+  **Không dùng mũi tên để vẽ hướng đi / đường chạy**: việc đó dùng `draw`.
 - **Zoom** (`zoom`, `box` = vùng chi tiết): phóng vùng đó lên khung video, chuyển vào và ra mượt 0,3 giây, dài 2–4 giây.
 - **Vẽ minh hoạ** (`draw`, `points` = các điểm, `color`): kẻ đường màu dày lên hình để dựng lại vật gần như
-  vô hình (dây câu, cần câu) hoặc đường xe đã chạy. Đường tự kéo dài trong 0,6 giây.
+  vô hình (dây câu, cần câu) hoặc **đường xe đã chạy / hướng lấn làn**. Đường tự kéo dài trong 0,6 giây.
 - Được **kết hợp**: zoom rồi khoanh ngay trong lúc zoom; 2 vòng tròn cùng lúc cho 2 vật liên quan;
   mũi tên + vòng tròn. Toạ độ vẫn ghi theo khung gốc, code tự đổi khi đang zoom.
 - Toạ độ đọc trên ảnh lưới `work/frames/...` **tại đúng giây đó**. Vật di chuyển thì chọn lúc nó đứng yên

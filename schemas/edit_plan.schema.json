@@ -98,7 +98,13 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1,
-            "description": "Tâm vùng cắt 4:3 theo chiều ngang (mặc định 0.5)"
+            "description": "Tâm vùng cắt theo chiều ngang (mặc định 0.5)"
+          },
+          "crop_y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Clip quay dọc: tâm vùng cắt theo chiều dọc (mặc định 0.5)"
           },
           "mood": {
             "enum": [
@@ -246,7 +252,8 @@
               "type": "object",
               "required": [
                 "side",
-                "text"
+                "text",
+                "at"
               ],
               "properties": {
                 "side": {
@@ -261,6 +268,11 @@
                 "text": {
                   "type": "string",
                   "minLength": 1
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Giây (cùng hệ với t của item) lúc người trong clip NÓI câu này; tin nhắn hiện đúng lúc đó"
                 }
               },
               "additionalProperties": false
@@ -277,16 +289,18 @@
             "$ref": "#/$defs/pt"
           },
           "from": {
-            "$ref": "#/$defs/pt"
+            "$ref": "#/$defs/pt",
+            "description": "arrow (tuỳ chọn): một điểm phía mũi tên đi tới, chỉ để chọn hướng. Mũi tên luôn ngắn và dừng ngay trước vật `to`"
           },
           "to": {
-            "$ref": "#/$defs/pt"
+            "$ref": "#/$defs/pt",
+            "description": "arrow: điểm trên VẬT cần chỉ (xe, người, biển báo...). Không dùng mũi tên để vẽ hướng đi: dùng `draw`"
           },
           "r": {
             "type": "number",
             "exclusiveMinimum": 0,
             "maximum": 0.5,
-            "description": "circle: bán kính theo tỉ lệ chiều ngang khung gốc"
+            "description": "circle: bán kính theo tỉ lệ chiều ngang khung gốc. arrow: bán kính vòng tròn quanh vật để mũi tên dừng ngoài vòng"
           },
           "dashed": {
             "type": "boolean"

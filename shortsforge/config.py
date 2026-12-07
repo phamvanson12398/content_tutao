@@ -45,6 +45,7 @@ DEFAULTS: dict = {
         "audio_bitrate": "192k",
     },
     "qa": {"enabled": True, "max_rounds": 2},
+    "asr": {"enabled": True, "model": "openai/whisper-large-v3-turbo", "device": ""},
 }
 
 

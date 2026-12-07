@@ -18,6 +18,11 @@ from .stickers import StickerError, load_emoji, load_sticker
 W_OUT, H_OUT, FPS, SR = 1080, 1920, 30, 48000
 RED_RGB = (227, 20, 27)
 MARGIN = 24
+PORTRAIT_MAX = 0.9   # khung gốc hẹp hơn tỉ lệ này = clip quay dọc
+PORTRAIT_Y0 = 330    # clip dọc: video bắt đầu ngay dưới tiêu đề và kéo tới đáy màn hình
+SAFE_BOTTOM = 1560   # chữ dưới cùng đặt trên mốc này (phía dưới là nút và mô tả của TikTok / Shorts)
+ARROW_LEN = 170      # độ dài mũi tên (px trên video đã dựng)
+ARROW_GAP = 18       # mũi tên dừng cách vật bấy nhiêu px
 
 
 class RenderError(RuntimeError):
@@ -71,14 +76,25 @@ class SegLayout:
     def __init__(self, seg: dict, src_w: int, src_h: int):
         self.W, self.H = src_w, src_h
         aspect = src_w / src_h
-        target = 4 / 3 if aspect >= 4 / 3 else (aspect if aspect >= 0.9 else 0.9)
+        if aspect < PORTRAIT_MAX:
+            # clip quay dọc: video chạy từ dưới tiêu đề xuống tận đáy màn hình, không để khoảng trắng
+            self.y0 = PORTRAIT_Y0
+            self.vh = H_OUT - PORTRAIT_Y0
+            target = W_OUT / self.vh
+        else:
+            # clip ngang / gần vuông: khuôn 4:3 giữa màn hình như video mẫu
+            target = 4 / 3 if aspect >= 4 / 3 else aspect
+            self.vh = min(1200, int(round(W_OUT / target / 2) * 2))
+            target = W_OUT / self.vh
+            self.y0 = 960 - self.vh // 2
         self.target = target
         vw = src_h * target if aspect > target else src_w
         vh = src_w / target if aspect < target else src_h
         cx = seg.get("crop_x", 0.5) * src_w
-        self.base = (min(max(cx - vw / 2, 0), src_w - vw), (src_h - vh) / 2, vw, vh)
-        self.vh = min(1200, int(round(W_OUT / target / 2) * 2))
-        self.y0 = 960 - self.vh // 2
+        cy = seg.get("crop_y", 0.5) * src_h
+        self.base = (min(max(cx - vw / 2, 0), src_w - vw), min(max(cy - vh / 2, 0), src_h - vh), vw, vh)
+        # chữ dưới cùng không xuống vùng nút / mô tả của TikTok, Shorts
+        self.text_bottom = min(self.vh, SAFE_BOTTOM - self.y0) - MARGIN
 
     def zoom_rect(self, box: list[float]) -> tuple[float, float, float, float]:
         x, y, w, h = box[0] * self.W, box[1] * self.H, box[2] * self.W, box[3] * self.H
@@ -232,10 +248,14 @@ class Renderer:
                 _draw_progress(box, pts, DRAW_COLORS.get(it.get("color", "red"), RED_RGB),
                                _smooth((t_out - t0) / 0.6))
             elif it["type"] == "arrow":
-                p0, p1 = to_box(it["from"]), to_box(it["to"])
-                pe = (int(p0[0] + (p1[0] - p0[0]) * grow), int(p0[1] + (p1[1] - p0[1]) * grow))
-                cv2.arrowedLine(box, p0, pe, (255, 255, 255), 16, cv2.LINE_AA, tipLength=0.22)
-                cv2.arrowedLine(box, p0, pe, RED_RGB, 10, cv2.LINE_AA, tipLength=0.22)
+                tail, tip = _arrow_points(to_box(it["to"]), to_box(it["from"]) if it.get("from") else None,
+                                          W_OUT, lay.vh, it.get("r", 0) * scale)
+                d = np.subtract(tip, tail) / ARROW_LEN
+                bob = 6 * math.sin(2 * math.pi * 1.6 * max(0.0, t_out - t0 - 0.3))  # nhấp nhô nhẹ chỉ vào vật
+                tail = (int(tail[0] - d[0] * bob), int(tail[1] - d[1] * bob))
+                pe = (int(tail[0] + (tip[0] - d[0] * bob - tail[0]) * grow), int(tail[1] + (tip[1] - d[1] * bob - tail[1]) * grow))
+                cv2.arrowedLine(box, tail, pe, (255, 255, 255), 18, cv2.LINE_AA, tipLength=0.38)
+                cv2.arrowedLine(box, tail, pe, RED_RGB, 11, cv2.LINE_AA, tipLength=0.38)
 
         # meme
         for t0, t1, idx, it, _ in active:
@@ -243,7 +263,7 @@ class Renderer:
                 self._draw_meme(box, it, t_out - t0)
 
         # chữ trong khung video
-        bottom = lay.vh - MARGIN
+        bottom = lay.text_bottom
         stack = {"narration": [], "speaker": [], "shout": []}
         chat_items = []
         for t0, t1, idx, it, _ in active:
@@ -271,9 +291,11 @@ class Renderer:
                 td.blend(box, img, x, bottom)
                 bottom -= 12
         for t0, t1, idx, it in chat_items:
-            n = len(it["messages"])
-            a, b = it["t"]  # tính theo giây gốc để không hiện lại từ đầu sau đoạn phát chậm
-            shown = min(n, 1 + int((t_src - a) / max((b - a) / n, 1e-3)))
+            # giờ của item: giây gốc (không hiện lại từ đầu sau phát chậm), hoặc giây kể từ lúc dừng hình
+            local = t_out - piece.out0 if it.get("freeze") else t_src
+            shown = chat_shown(it, local)
+            if shown <= 0:
+                continue
             if it.get("pos") == "bottom":
                 img = self._chat(idx, it, shown, max(120, bottom - MARGIN))
                 td.blend(box, img, W_OUT - MARGIN - img.shape[1], bottom - img.shape[0])
@@ -302,7 +324,7 @@ class Renderer:
             td.blend(box, badge, MARGIN, MARGIN)
 
         title = self._title(seg)
-        td.blend(canvas, title, (W_OUT - title.shape[1]) // 2, y0 - 30 - title.shape[0])
+        td.blend(canvas, title, (W_OUT - title.shape[1]) // 2, max(16, y0 - 30 - title.shape[0]))
         return canvas
 
     def _pop(self, img: np.ndarray, t: float, start: float, dur: float) -> np.ndarray:
@@ -427,6 +449,47 @@ class Renderer:
         if code != 0:
             raise RenderError("FFmpeg không ghi được video. Xem " + str(self.job.log_dir / "render.log"))
         return out
+
+
+def chat_times(it: dict) -> list[float]:
+    """Mốc hiện từng tin nhắn: `at` của tin (lúc người trong clip nói câu đó); tin thiếu `at` chia đều."""
+    a, b = it["t"]
+    msgs = it["messages"]
+    n = len(msgs)
+    out = []
+    for i, m in enumerate(msgs):
+        out.append(float(m["at"]) if m.get("at") is not None else a + (b - a) * i / n)
+    return out
+
+
+def chat_shown(it: dict, local: float) -> int:
+    return sum(1 for x in chat_times(it) if x <= local + 1e-6)
+
+
+def _arrow_points(target: tuple[int, int], toward: tuple[int, int] | None, w: int, h: int,
+                  gap: float = 0) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Mũi tên ngắn chỉ vào vật: đầu mũi dừng ngay trước `target`, đuôi nằm về phía `toward`
+    (nếu không có thì tự chọn hướng chéo sao cho cả mũi tên nằm trong khung)."""
+    tx, ty = target
+    gap = max(ARROW_GAP, gap + 10)
+    dirs = []
+    if toward is not None and (toward[0] - tx or toward[1] - ty):
+        dirs.append((toward[0] - tx, toward[1] - ty))
+    dirs += [(-1, -1), (1, -1), (-1, 1), (1, 1), (-1, 0), (1, 0), (0, -1), (0, 1)]
+    best = None
+    for dx, dy in dirs:
+        n = math.hypot(dx, dy)
+        ux, uy = dx / n, dy / n
+        tip = (tx + ux * gap, ty + uy * gap)
+        tail = (tip[0] + ux * ARROW_LEN, tip[1] + uy * ARROW_LEN)
+        inside = 8 <= tail[0] <= w - 8 and 8 <= tail[1] <= h - 8
+        if best is None:
+            best = (tip, tail)
+        if inside:
+            best = (tip, tail)
+            break
+    tip, tail = best
+    return (int(tail[0]), int(tail[1])), (int(tip[0]), int(tip[1]))
 
 
 DRAW_COLORS = {"red": (235, 30, 40), "blue": (30, 140, 255), "yellow": (255, 225, 0), "orange": (255, 138, 0),

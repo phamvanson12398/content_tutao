@@ -156,6 +156,27 @@ def _num(x) -> str:
     return f"{x:.2f}".rstrip("0").rstrip(".")
 
 
+def _check_chat(label: str, it: dict, a: float, b: float) -> list[str]:
+    msgs = it["messages"]
+    if any(m.get("at") is None for m in msgs):
+        return [f"{label}: mỗi tin nhắn cần `at` = giây người trong clip nói câu đó (nghe tiếng gốc, xem "
+                "work/transcripts nếu có), để tin hiện đúng lúc."]
+    ats = [float(m["at"]) for m in msgs]
+    out = []
+    if any(x2 <= x1 for x1, x2 in zip(ats, ats[1:])):
+        out.append(f"{label}: `at` của các tin nhắn phải tăng dần (đang {', '.join(_num(x) for x in ats)}).")
+    if ats[0] < a - TOL or ats[-1] > b - 1.0 + TOL:
+        out.append(f"{label}: `at` của tin nhắn phải nằm trong `t` = [{_num(a)}, {_num(b)}] và tin cuối hiện "
+                   "ít nhất 1 giây trước khi ô chat tắt.")
+    if ats[0] - a > 0.6:
+        out.append(f"{label}: ô chat bắt đầu {_num(a)}s nhưng tin đầu {_num(ats[0])}s. Cho `t` bắt đầu đúng lúc tin "
+                   "đầu (người bắt đầu nói).")
+    if b - ats[-1] > 4.0:
+        out.append(f"{label}: ô chat còn hiện {_num(b - ats[-1])}s sau tin cuối. Cho `t` kết thúc khoảng 1,5–3 giây "
+                   "sau tin cuối.")
+    return out
+
+
 def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> list[str]:
     """Lỗi về nội dung kế hoạch (sau khi đã đúng schema). Thông báo viết cho agy đọc và sửa."""
     problems: list[str] = []
@@ -199,6 +220,8 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
     per_seg: dict[int, dict[str, int]] = {sid: {} for sid in segs}
     frozen: dict[tuple[int, int], list[str]] = {}
     emphasis: dict[int, list[tuple[float, float, str]]] = {sid: [] for sid in segs}
+    voiced: dict[tuple[int, int], list[tuple[float, float]]] = {}
+    chats: dict[tuple[int, int], list[tuple[str, float, float]]] = {}
     for n, it in enumerate(plan["items"], 1):
         kind, sid = it["type"], it["seg"]
         label = f"items[{n - 1}] ({kind})"
@@ -230,7 +253,7 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
         per_seg[sid][kind] = per_seg[sid].get(kind, 0) + 1
         need = {"narration": ["text"], "shout": ["text"], "aside": ["text", "at"], "sfx": ["text"],
                 "bubble": ["text", "at"], "speaker": ["name", "text"], "chat": ["messages"],
-                "circle": ["at"], "arrow": ["from", "to"], "zoom": ["box"], "draw": ["points"], "meme": ["sticker"], "blur": ["box"]}
+                "circle": ["at"], "arrow": ["to"], "zoom": ["box"], "draw": ["points"], "meme": ["sticker"], "blur": ["box"]}
         miss = [k for k in need[kind] if not it.get(k)]
         if miss:
             problems.append(f"{label}: thiếu {', '.join('`' + m + '`' for m in miss)}.")
@@ -244,6 +267,12 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
                 problems.append(f"{label}: `box` = {it['box']} phải nằm trong khung (x+rộng ≤ 1, y+cao ≤ 1).")
         if kind in EMPHASIS:
             emphasis[sid].append((fz or 0, a, b, kind))
+        if kind == "chat" and it.get("messages"):
+            problems += _check_chat(label, it, a, b)
+        if kind == "narration" and it.get("voice", True):
+            voiced.setdefault((sid, fz or 0), []).append((a, b))
+        if kind == "chat":
+            chats.setdefault((sid, fz or 0), []).append((label, a, b))
         if kind == "narration" and not fz:
             cuts = [f["at"] for f in seg.get("freezes") or []]
             if seg.get("replay"):
@@ -253,6 +282,15 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
                     problems.append(f"{label}: lời dẫn [{_num(a)}, {_num(b)}] bị cắt ngang bởi điểm dừng hình / "
                                     f"phát lại ở {_num(x)}s. Kết thúc câu trước {_num(x)}s, hoặc đặt câu vào trong "
                                     "đoạn dừng hình (`freeze`).")
+
+    # ô chat là lời người trong clip: hiện lúc họ nói, không đè lên lời dẫn có đọc
+    for key, lst in chats.items():
+        for label, a, b in lst:
+            for na, nb in voiced.get(key, []):
+                if min(b, nb) - max(a, na) > 0.5:
+                    problems.append(f"{label}: ô chat [{_num(a)}, {_num(b)}] trùng lời dẫn có đọc [{_num(na)}, {_num(nb)}]. "
+                                    "Ô chat hiện lúc người trong clip đang nói, khi đó lời dẫn phải im (dời lời dẫn "
+                                    "sang trước/sau, hoặc đặt `\"voice\": false`).")
 
     # Các segment liền nhau cùng tiêu đề là MỘT câu chuyện (ví dụ tua lại để phân tích): tính chung mức tối thiểu
     stories: list[list[int]] = []

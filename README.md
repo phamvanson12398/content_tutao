@@ -143,3 +143,8 @@ cả khi không có agy và GPU. Test chạy trọn 8 trạm, vòng sửa khi c�
   pseudo-terminal (ConPTY qua `pywinpty` trên Windows) và đọc kết quả từ file, không dựa vào stdout.
 - Hãy kiểm tra giấy phép của model OmniVoice bạn chọn trước khi dùng cho kênh có kiếm tiền.
   Clip nguồn cũng phải là clip bạn có quyền sử dụng.
+- Trước khi agy xem clip, tool nghe lời thoại trong clip bằng Whisper (`openai/whisper-large-v3-turbo`, tải
+  khoảng 1,6 GB lần đầu) và ghi kèm mốc giây vào `work/transcripts/`, để ô chat hiện đúng lúc người nói.
+  Tắt bằng `asr: enabled: false` trong `settings.yaml`; lỗi ở bước này chỉ bị bỏ qua.
+- Clip quay dọc được dựng kéo dài từ dưới tiêu đề xuống tận đáy màn hình; clip ngang giữ khuôn 4:3 ở giữa
+  như video mẫu.

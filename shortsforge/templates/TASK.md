@@ -14,7 +14,9 @@ theo kế hoạch của bạn. Kế hoạch càng chi tiết thì video càng gi
 $clip_list
 - **Ảnh chụp từng giây có lưới toạ độ**: `work/frames/<tên clip>/t0012.00.jpg` (giây 12). Lưới chia 0.1;
   điểm (0,0) là góc trên trái, (1,1) là góc dưới phải **của khung hình gốc**. Dùng ảnh này để đọc đúng
-  toạ độ `at`, `from`, `to`, `box`. Cần xem kỹ hơn thì tự trích thêm khung bằng ffmpeg vào `work/`.
+  toạ độ `at`, `to`, `box`. Cần xem kỹ hơn thì tự trích thêm khung bằng ffmpeg vào `work/`.
+- **Lời thoại trong clip kèm mốc giây** (máy nghe, có thể sai chữ): `work/transcripts/<tên clip>.txt` nếu có.
+  Dùng để đặt `at` của từng tin trong ô chat đúng lúc người nói.
 - **Tốc độ lời đọc tối đa:** $max_rate $unit_label/giây. Phụ đề tối đa $sub_max_chars ký tự/dòng.
 
 ## Các bước
@@ -23,9 +25,11 @@ $clip_list
    Lên mạch phân tích theo **6 nhịp của video mẫu** (`STYLE.md` mục 1b): hỏi người xem → hé lộ → tua lại và
    khoanh → hậu quả, ai sai → zoom soi chi tiết → vẽ minh hoạ.
 3. Quyết định câu chuyện, đoạn cắt, thứ tự, đoạn phát lại chậm (`STYLE.md` mục 2–3).
-4. Viết kế hoạch: tiêu đề, lời dẫn, **phân tích** (khoanh, mũi tên, zoom), **ô chat**, bong bóng thoại,
+4. Viết kế hoạch: tiêu đề, lời dẫn, **phân tích** (khoanh, mũi tên chỉ vật, zoom, vẽ đường), **ô chat**
+   (mỗi tin hiện đúng lúc người nói, lời dẫn im khi đó), bong bóng thoại,
    chữ tượng thanh, **meme**, làm mờ (`STYLE.md` mục 5–8).
-5. Tự kiểm: mọi mốc `t` nằm trong đoạn `[start, end]` của câu chuyện; toạ độ đúng vật cần chỉ.
+5. Tự kiểm: mọi mốc `t` nằm trong đoạn `[start, end]` của câu chuyện; toạ độ đúng vật cần chỉ; `to` của
+   mũi tên nằm trên một vật chứ không phải chỗ trống.
 
 ## Mức tối thiểu cho MỖI câu chuyện (code sẽ kiểm tra, thiếu là phải làm lại)
 - Câu chuyện từ 8 giây: ≥ 1 lần **dừng hình để phân tích** (`freezes`), mỗi lần có `circle`/`arrow`/`zoom`
@@ -57,16 +61,16 @@ $meme_list
     {"seg": 1, "t": [7.0, 10.0], "type": "narration", "text": "...", "highlight": {"word": "...", "color": "red"}},
     {"seg": 1, "freeze": 1, "t": [0.2, 3.8], "type": "narration", "text": "Dừng lại một chút: ..."},
     {"seg": 1, "freeze": 1, "t": [0.3, 2.0], "type": "circle", "at": [0.62, 0.48], "r": 0.07},
-    {"seg": 1, "freeze": 1, "t": [2.0, 3.9], "type": "arrow", "from": [0.2, 0.8], "to": [0.55, 0.55]},
+    {"seg": 1, "freeze": 1, "t": [2.0, 3.9], "type": "arrow", "to": [0.62, 0.48], "r": 0.07},
     {"seg": 1, "t": [12.0, 14.0], "type": "circle", "at": [0.62, 0.48], "r": 0.07},
-    {"seg": 1, "t": [14.5, 16.5], "type": "arrow", "from": [0.2, 0.8], "to": [0.55, 0.55]},
+    {"seg": 1, "t": [14.5, 16.5], "type": "arrow", "to": [0.55, 0.55], "from": [0.3, 0.9]},
     {"seg": 1, "t": [16.5, 19.0], "type": "draw", "color": "red", "points": [[0.1, 0.3], [0.5, 0.25], [0.9, 0.2]]},
     {"seg": 1, "t": [17.0, 20.0], "type": "zoom", "box": [0.45, 0.35, 0.3, 0.3]},
     {"seg": 1, "t": [20.5, 22.0], "type": "sfx", "text": "RẦM!"},
     {"seg": 1, "t": [21.0, 24.0], "type": "meme", "sticker": "shock", "caption": "...", "place": [0.8, 0.25]},
-    {"seg": 1, "t": [25.0, 33.0], "type": "chat", "title": "...", "messages": [
-      {"side": "left", "name": "Tài xế xe tải", "text": "..."},
-      {"side": "right", "name": "Tôi", "text": "..."}]},
+    {"seg": 1, "t": [25.2, 30.5], "type": "chat", "title": "...", "messages": [
+      {"side": "left", "name": "Tài xế xe tải", "text": "...", "at": 25.4},
+      {"side": "right", "name": "Tôi", "text": "...", "at": 28.1}]},
     {"seg": 1, "t": [26.0, 28.5], "type": "bubble", "text": "...", "at": [0.35, 0.5]},
     {"seg": 1, "t": [29.0, 31.0], "type": "shout", "text": "..."},
     {"seg": 1, "t": [31.0, 33.0], "type": "aside", "text": "(...)", "at": [0.7, 0.4]},

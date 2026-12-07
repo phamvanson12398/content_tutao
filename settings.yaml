@@ -38,3 +38,8 @@ mix:
 qa:
   enabled: true                # cho agy xem lại bản cuối
   max_rounds: 2                # số vòng sửa tối đa
+
+asr:                           # nghe lời thoại trong clip để agy đặt ô chat đúng lúc người nói
+  enabled: true                # false = bỏ qua (agy tự nghe tiếng gốc)
+  model: openai/whisper-large-v3-turbo
+  device: ""                   # để trống = dùng tts.device

@@ -12,6 +12,7 @@ from .config import FONT_DIR
 from .jobs import Job, create_job
 from .media import extract_frame, probe
 from .mixer import final_mix
+from .asr import transcribe_clips
 from .plan import build_timeline, edit_notes, out_to_src, voice_script
 from .render import RenderError, render_job
 from .tts import synth_lines
@@ -46,6 +47,9 @@ def _bullets(items: list[str]) -> str:
 def _run_fix(job: Job, settings: dict, problems: list[str], progress: Progress) -> None:
     job.write_template("FIX.md", "FIX.md", problems=_bullets(problems))
     (job.out / "DONE").unlink(missing_ok=True)
+    progress(2, "run", "Đang nghe lời thoại trong clip…")
+    transcribe_clips(job, settings, log=lambda m: (job.log(m), progress(0, "info", m + "\n")))
+    progress(2, "run", "agy đang xem clip và viết kế hoạch dựng…")
     run_agy(settings, "Đọc file FIX.md trong thư mục hiện tại và sửa đúng các lỗi trong đó.",
             cwd=job.path, log_file=job.log_dir / "agy.log", add_dirs=[FONT_DIR],
             on_output=lambda c: progress(0, "info", c))
@@ -73,6 +77,9 @@ def agy_plan(job: Job, settings: dict, progress: Progress = _noop) -> dict:
     for st in (2, 3):
         progress(st, "run", "agy đang xem clip và viết kế hoạch dựng…")
     (job.out / "DONE").unlink(missing_ok=True)
+    progress(2, "run", "Đang nghe lời thoại trong clip…")
+    transcribe_clips(job, settings, log=lambda m: (job.log(m), progress(0, "info", m + "\n")))
+    progress(2, "run", "agy đang xem clip và viết kế hoạch dựng…")
     run_agy(settings, "Đọc file TASK.md trong thư mục hiện tại và làm đúng, đủ mọi yêu cầu trong đó.",
             cwd=job.path, log_file=job.log_dir / "agy.log", add_dirs=[FONT_DIR],
             on_output=lambda chunk: progress(0, "info", chunk))

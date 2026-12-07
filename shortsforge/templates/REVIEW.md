@@ -5,7 +5,7 @@ Bạn là người duyệt video. Hãy xem `out/final.mp4` (đã có lời đọ
 
 Kiểm tra:
 1. **Phân tích**: vòng tròn, mũi tên, zoom có chỉ **đúng** vật cần chỉ không (toạ độ lệch là lỗi high).
-2. **Meme và ô chat**: hợp cảm xúc, đúng lúc, không che chi tiết quan trọng, lời chat tự nhiên.
+2. **Meme và ô chat**: hợp cảm xúc, không che chi tiết quan trọng, lời chat tự nhiên; mỗi tin chat hiện **đúng lúc người trong clip nói** và lời dẫn im khi đó. **Mũi tên** phải chỉ vào một vật (không chỉ chỗ trống).
 3. **Chữ**: đúng ngôn ngữ, không ô vuông, không tràn, không che vật quan trọng.
 4. **Lời đọc**: khớp hình và phụ đề, không đè tiếng gốc quan trọng, không đọc quá vội.
 5. **Làm mờ**: không còn mặt người hay biển số rõ.

@@ -21,6 +21,7 @@ def settings(tmp_path):
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     s["agy"]["command"] = str(fake)
     s["agy"]["run_timeout_sec"] = 120
+    s["asr"]["enabled"] = False
     return s
 
 
