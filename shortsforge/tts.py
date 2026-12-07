@@ -21,6 +21,40 @@ class TTSError(RuntimeError):
     pass
 
 
+# Từ mô tả giọng mà OmniVoice hiểu (chế độ voice design). Mỗi nhóm chỉ chọn một.
+DESIGN_GROUPS = {
+    "Giới tính": ["male", "female"],
+    "Tuổi": ["child", "teenager", "young adult", "middle-aged", "elderly"],
+    "Cao độ": ["very low pitch", "low pitch", "moderate pitch", "high pitch", "very high pitch"],
+    "Kiểu": ["whisper"],
+    "Giọng vùng (tiếng Anh)": ["american accent", "british accent", "australian accent", "canadian accent",
+                               "indian accent", "chinese accent", "korean accent", "japanese accent",
+                               "portuguese accent", "russian accent"],
+}
+DESIGN_LABELS = {
+    "male": "Nam", "female": "Nữ", "child": "Trẻ em", "teenager": "Thiếu niên", "young adult": "Thanh niên",
+    "middle-aged": "Trung niên", "elderly": "Người già", "very low pitch": "Rất trầm", "low pitch": "Trầm",
+    "moderate pitch": "Vừa", "high pitch": "Cao", "very high pitch": "Rất cao", "whisper": "Thì thầm",
+}
+
+
+def normalize_design(design: str) -> str:
+    """Kiểm tra mô tả giọng, trả về dạng chuẩn 'male, middle-aged, low pitch'."""
+    items = [x.strip().lower() for x in design.replace("，", ",").split(",") if x.strip()]
+    if not items:
+        raise TTSError("Mô tả giọng đang trống.")
+    valid = {w: g for g, words in DESIGN_GROUPS.items() for w in words}
+    bad = [x for x in items if x not in valid]
+    if bad:
+        raise TTSError(f"Mô tả giọng có từ không hỗ trợ: {', '.join(bad)}. Dùng các từ: "
+                       + "; ".join(", ".join(w) for w in DESIGN_GROUPS.values()))
+    groups = [valid[x] for x in items]
+    dup = {g for g in groups if groups.count(g) > 1}
+    if dup:
+        raise TTSError(f"Mô tả giọng chọn nhiều hơn một giá trị cho: {', '.join(sorted(dup))}.")
+    return ", ".join(items)
+
+
 def trim_silence(audio: np.ndarray, sr: int = SR, thresh_db: float = -42.0, pad_ms: int = 40) -> np.ndarray:
     """Cắt khoảng lặng ở đầu và cuối câu."""
     if audio.size == 0:
@@ -112,12 +146,27 @@ class OmniVoiceEngine:
             self._prompts[key] = VoiceClonePrompt.load(str(path))
         return self._prompts[key]
 
-    def say(self, text: str, voice_path: Path, model_id: str, duration: float | None = None) -> np.ndarray:
+    def say(self, text: str, voice_path: Path, model_id: str, duration: float | None = None,
+            language: str | None = None) -> np.ndarray:
         model = self._model(model_id)
         kwargs = {"text": text, "voice_clone_prompt": self._prompt(voice_path),
                   "num_step": int(self.cfg["num_step"])}
+        if language:
+            kwargs["language"] = language
         if duration:
             kwargs["duration"] = float(duration)
+        audio = model.generate(**kwargs)
+        return np.asarray(audio[0], dtype=np.float32)
+
+    def design(self, text: str, instruct: str, model_id: str, language: str | None = None,
+               seed: int = 0) -> np.ndarray:
+        """Đọc text bằng giọng tạo từ mô tả (không cần file mẫu)."""
+        import torch
+        model = self._model(model_id)
+        torch.manual_seed(int(seed))
+        kwargs = {"text": text, "instruct": instruct, "num_step": int(self.cfg["num_step"])}
+        if language:
+            kwargs["language"] = language
         audio = model.generate(**kwargs)
         return np.asarray(audio[0], dtype=np.float32)
 
@@ -126,13 +175,22 @@ class OmniVoiceEngine:
         prompt = model.create_voice_clone_prompt(ref_audio=str(ref_audio), ref_text=ref_text)
         out.parent.mkdir(parents=True, exist_ok=True)
         prompt.save(str(out))
+        self._prompts.pop(str(out), None)  # giọng vừa tạo lại: bỏ bản cũ đã nạp
         return out
 
 
 class FakeEngine:
     """Giọng giả (tiếng ù) để test khi không có GPU. Bật bằng biến môi trường SHORTSFORGE_FAKE_TTS=1."""
 
-    def say(self, text: str, voice_path: Path, model_id: str, duration: float | None = None) -> np.ndarray:
+    designed: list = []  # các lần tạo giọng từ mô tả (để test kiểm tra)
+
+    def design(self, text: str, instruct: str, model_id: str, language: str | None = None,
+               seed: int = 0) -> np.ndarray:
+        FakeEngine.designed.append(instruct)
+        return self.say(text, Path("."), model_id)
+
+    def say(self, text: str, voice_path: Path, model_id: str, duration: float | None = None,
+            language: str | None = None) -> np.ndarray:
         dur = duration or max(0.6, len(text) * 0.06)
         t = np.arange(int(SR * dur)) / SR
         tone = 0.25 * np.sin(2 * np.pi * 180 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 3 * t))
@@ -160,12 +218,43 @@ def model_for(lang: Lang, settings: dict) -> str:
     return lang.tts_model or settings["tts"]["model"]
 
 
+def ensure_voice(lang: Lang, voice_id: str | None, settings: dict) -> Path:
+    """Trả về file giọng (.pt) để đọc. Giọng có mô tả (design) mà chưa có file thì tạo ngay.
+
+    Mỗi lần OmniVoice đọc theo mô tả, nó có thể ra một người khác. Vì vậy tool đọc câu mẫu một lần
+    bằng mô tả, rồi khoá giọng đó lại thành file .pt: mọi câu sau đều cùng một người đọc.
+    Đổi mô tả trong languages/<code>.yaml thì giọng được tạo lại.
+    """
+    voice = lang.voice(voice_id)
+    path = lang.voice_path(voice["id"])
+    design = voice.get("design")
+    if not design:
+        if not path.exists():
+            raise TTSError(f"Chưa có giọng {voice['id']}. Tạo ở tab Tạo giọng đọc (từ mô tả hoặc file mẫu).")
+        return path
+    design = normalize_design(design)
+    stamp = path.with_suffix(".design.txt")
+    model_id = model_for(lang, settings)
+    key = f"{design}|seed={voice.get('seed', 0)}|{model_id}"
+    if path.exists() and stamp.exists() and stamp.read_text(encoding="utf-8").strip() == key:
+        return path
+    engine = get_engine(settings)
+    audio = trim_silence(engine.design(lang.sample_text, design, model_id, language=lang.code,
+                                       seed=int(voice.get("seed", 0))))
+    ref = path.with_suffix(".ref.wav")
+    ref.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(ref, audio, SR)
+    engine.make_prompt(ref, lang.sample_text, path, model_id)
+    stamp.write_text(key, encoding="utf-8")
+    return path
+
+
 def synth_lines(job, script: dict, settings: dict, only_ids: set[int] | None = None,
                 progress: Callable[[int, int, str], None] | None = None) -> dict[int, float]:
     """Đọc các câu có voice=true. Trả về {id: độ dài giây}."""
     lang = job.lang
     engine = get_engine(settings)
-    voice_path = lang.voice_path(job.config.voice_id)
+    voice_path = ensure_voice(lang, job.config.voice_id, settings)
     model_id = model_for(lang, settings)
     fill = float(settings["tts"]["fill_ratio"])
     job.tts_dir.mkdir(exist_ok=True)
@@ -177,7 +266,7 @@ def synth_lines(job, script: dict, settings: dict, only_ids: set[int] | None = N
         slot = line["t"][1] - line["t"][0]
         if progress:
             progress(i, len(todo), text)
-        audio = engine.say(text, voice_path, model_id, duration=slot * fill)
+        audio = engine.say(text, voice_path, model_id, duration=slot * fill, language=lang.code)
         audio = trim_silence(audio)
         peak = float(np.max(np.abs(audio))) if audio.size else 0.0
         if peak > 0.98:
@@ -189,7 +278,7 @@ def synth_lines(job, script: dict, settings: dict, only_ids: set[int] | None = N
 
 
 def preview_voice(lang: Lang, voice_id: str | None, settings: dict, out: Path) -> Path:
-    engine = get_engine(settings)
-    audio = engine.say(lang.sample_text, lang.voice_path(voice_id), model_for(lang, settings))
+    voice_path = ensure_voice(lang, voice_id, settings)
+    audio = get_engine(settings).say(lang.sample_text, voice_path, model_for(lang, settings), language=lang.code)
     sf.write(out, trim_silence(audio), SR)
     return out

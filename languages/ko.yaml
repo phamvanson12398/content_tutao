@@ -9,6 +9,9 @@ fonts:
   title: { file: BlackHanSans-Regular.ttf, family: "Black Han Sans" }
   subtitle: { file: NanumGothic-Bold.ttf, family: "NanumGothic Bold" }
 sample_text: "안녕하세요, 오늘은 정말 믿을 수 없는 도로 위 상황을 함께 보겠습니다."
+# Giọng đọc. design = mô tả giọng (OmniVoice tự tạo giọng, không cần file mẫu).
+# Các từ dùng được: male/female; child, teenager, young adult, middle-aged, elderly;
+# very low pitch ... very high pitch; whisper; ... accent (chỉ tiếng Anh). Đổi design thì giọng được tạo lại.
 voices:
-  - { id: ko_nam, file: voices/ko/nam.pt, label: "Nam (ko)" }
-  - { id: ko_nu, file: voices/ko/nu.pt, label: "Nữ (ko)" }
+  - { id: ko_nam, design: "male, middle-aged, low pitch", file: voices/ko/nam.pt, label: "Nam (ko)" }
+  - { id: ko_nu, design: "female, young adult, moderate pitch", file: voices/ko/nu.pt, label: "Nữ (ko)" }

@@ -34,12 +34,18 @@ Muốn đăng nhập agy lại thì xoá file `.agy_login_ok` rồi chạy lại
 
 ## Dùng
 
-**Lần đầu: tạo giọng đọc** ở tab **Tạo giọng đọc**:
-1. Chọn ngôn ngữ của giọng.
-2. Tải lên hoặc thu âm **10–20 giây** giọng do người bản xứ đọc rõ ràng, không nhạc nền.
-3. Bấm **Tạo giọng** rồi nghe thử.
+**Giọng đọc:** mỗi ngôn ngữ có sẵn giọng **Nam** và **Nữ** tạo từ **mô tả giọng** của OmniVoice,
+nên không cần file giọng mẫu. Lần đầu dùng một giọng (bấm *Nghe thử* hoặc làm video), tool đọc câu mẫu
+theo mô tả rồi **khoá giọng đó lại** (file `voices/<lang>/*.pt`), để mọi câu trong video cùng một người đọc.
 
-Mỗi ngôn ngữ cần giọng mẫu riêng. Chỉ dùng giọng của bạn hoặc của người đã đồng ý cho nhân bản giọng.
+Muốn thêm giọng khác, vào tab **Tạo giọng đọc**:
+- **Từ mô tả**: chọn giới tính, tuổi, cao độ, thì thầm, giọng vùng (tiếng Anh). Chưa ưng thì bấm
+  **Tạo giọng** lại. Mỗi lần có thể ra một người hơi khác.
+- **Từ file giọng mẫu**: 10–20 giây giọng người bản xứ đọc rõ, không nhạc nền. Chỉ dùng giọng của bạn
+  hoặc của người đã đồng ý cho nhân bản giọng.
+
+Cũng có thể sửa thẳng `design` trong `languages/<lang>.yaml`, ví dụ `design: "male, elderly, very low pitch"`.
+Đổi mô tả thì giọng được tạo lại ở lần dùng tiếp theo.
 
 **Làm video** ở tab **Làm video**:
 1. Kéo thả một hoặc nhiều clip.
@@ -85,7 +91,8 @@ Thêm ngôn ngữ mới: chép một file yaml trong `languages/`, đổi `code`
 | `PyTorch không thấy GPU` | Cập nhật driver NVIDIA, rồi chạy lại `ShortsForge.bat` (nó tự cài lại PyTorch hợp với card) |
 | Card GTX 10xx đọc chậm | Bình thường: card đời cũ chạy float32. Giảm `tts.num_step` xuống 16 trong `settings.yaml` để nhanh hơn |
 | `No module named 'triton'` | Tool đã tắt kernel cần triton (`USE_HUB_KERNELS=NO`) và giữ `tts.attn_implementation: sdpa`. Nếu vẫn lỗi, gửi `logs/errors.log` |
-| `Chưa có giọng mẫu` | Tạo giọng đó ở tab **Tạo giọng đọc** |
+| `Mô tả giọng có từ không hỗ trợ` | Chỉ dùng các từ: male/female; child, teenager, young adult, middle-aged, elderly; very low pitch … very high pitch; whisper; … accent |
+| Giọng mặc định nghe không hợp | Tạo giọng mới ở tab **Tạo giọng đọc**, hoặc đổi `design` trong yaml |
 | Chữ hiện ô vuông | Thiếu font: chạy lại `ShortsForge.bat` khi có mạng, kiểm tra `fonts` trong yaml |
 
 ## Test

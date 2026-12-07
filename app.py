@@ -12,11 +12,14 @@ from shortsforge.config import ROOT, load_settings
 from shortsforge.jobs import Job
 from shortsforge.lang import list_langs, load_lang, reading_rate
 from shortsforge.pipeline import STATIONS, run_pipeline, update_script_and_revoice
-from shortsforge.tts import preview_voice
-from shortsforge.voices import create_voice
+from shortsforge.tts import DESIGN_GROUPS, DESIGN_LABELS, preview_voice
+from shortsforge.voices import create_designed_voice, create_voice
 
 SETTINGS = load_settings()
 LANGS = {l.code: l for l in list_langs()}
+MODE_DESIGN = "Từ mô tả (không cần file mẫu)"
+MODE_CLONE = "Từ file giọng mẫu"
+
 DURATIONS = {
     "Tự động (AI quyết theo nội dung)": None,
     "Tối đa 1 phút": 60,
@@ -39,8 +42,11 @@ def report_error(where: str, e: Exception) -> gr.Error:
 
 def voice_choices(code: str):
     lang = load_lang(code)  # đọc lại để thấy giọng vừa tạo
-    choices = [(v["label"] + ("" if lang.voice_path(v["id"]).exists() else " (chưa tạo)"), v["id"])
-               for v in lang.voices]
+    def name(v):
+        if v.get("design"):
+            return f'{v["label"]} · {v["design"]}'
+        return v["label"] + ("" if lang.voice_path(v["id"]).exists() else " (chưa tạo)")
+    choices = [(name(v), v["id"]) for v in lang.voices]
     return gr.update(choices=choices, value=choices[0][1] if choices else None)
 
 
@@ -160,15 +166,30 @@ def on_preview(lang_code, voice_id):
         raise report_error("Nghe thử giọng", e) from e
 
 
-def on_create_voice(code, voice_id, label, ref_audio, ref_text):
-    if not ref_audio:
-        raise gr.Error("Hãy tải lên file giọng mẫu.")
+NO_PICK = "Không chọn"
+
+
+def design_from_picks(picks) -> str:
+    return ", ".join(p for p in picks if p and p != NO_PICK)
+
+
+def on_create_voice(mode, code, voice_id, label, ref_audio, ref_text, *picks):
     try:
-        create_voice(code, voice_id, label, Path(ref_audio), ref_text, SETTINGS)
+        if mode == MODE_DESIGN:
+            design = design_from_picks(picks)
+            if not design:
+                raise gr.Error("Chọn ít nhất một đặc điểm giọng (ví dụ giới tính).")
+            create_designed_voice(code, voice_id, label, design, SETTINGS)
+        else:
+            if not ref_audio:
+                raise gr.Error("Hãy tải lên file giọng mẫu.")
+            create_voice(code, voice_id, label, Path(ref_audio), ref_text, SETTINGS)
         lang = load_lang(code)
         tmp = Path(SETTINGS["jobs_dir"]) / f"_preview_{code}_{voice_id}.wav"
         tmp.parent.mkdir(parents=True, exist_ok=True)
         sample = preview_voice(lang, voice_id.strip().lower(), SETTINGS, tmp)
+    except gr.Error:
+        raise
     except Exception as e:
         raise report_error("Tạo giọng", e) from e
     return str(sample), f"Đã tạo giọng **{voice_id}** cho {lang.name}. Quay lại tab Làm video và chọn giọng này."
@@ -211,18 +232,28 @@ def build_ui() -> gr.Blocks:
 
         with gr.Tab("Tạo giọng đọc"):
             gr.Markdown(
-                "Mỗi ngôn ngữ cần một **giọng mẫu do người bản xứ đọc**: 10–20 giây, một người nói rõ, "
-                "không nhạc nền. Chỉ dùng giọng của bạn hoặc của người đã đồng ý cho nhân bản giọng.")
+                "Các ngôn ngữ đã có sẵn giọng **Nam** và **Nữ** tạo từ mô tả, dùng được ngay. "
+                "Ở đây bạn tạo thêm giọng: **mô tả giọng** (không cần file), hoặc **nhân bản từ file mẫu** "
+                "(chỉ dùng giọng của bạn hoặc của người đã đồng ý).")
             with gr.Row():
                 with gr.Column():
+                    v_mode = gr.Radio([MODE_DESIGN, MODE_CLONE], value=MODE_DESIGN, label="Cách tạo")
                     v_lang = gr.Dropdown(label="Ngôn ngữ của giọng", value=first, choices=lang_choices)
-                    v_id = gr.Textbox(label="Tên giọng (chữ thường, không dấu)", value="vi_nam",
+                    v_id = gr.Textbox(label="Tên giọng (chữ thường, không dấu)", value="vi_nam_2",
                                       info="Trùng tên có sẵn thì tạo lại giọng đó; tên mới thì thêm vào danh sách.")
-                    v_label = gr.Textbox(label="Tên hiển thị", value="Nam (vi)")
-                    v_audio = gr.Audio(label="File giọng mẫu (tải lên hoặc thu âm)", type="filepath",
-                                       sources=["upload", "microphone"])
-                    v_text = gr.Textbox(label="Lời trong file mẫu (không bắt buộc)", lines=2,
-                                        info="Bỏ trống thì OmniVoice tự nghe.")
+                    v_label = gr.Textbox(label="Tên hiển thị", value="Nam 2 (vi)")
+                    with gr.Group(visible=True) as g_design:
+                        picks = []
+                        for group, words in DESIGN_GROUPS.items():
+                            opts = [NO_PICK] + [(DESIGN_LABELS.get(w, w), w) for w in words]
+                            picks.append(gr.Dropdown(label=group, choices=opts, value=NO_PICK))
+                        gr.Markdown("Giọng vùng chỉ dành cho tiếng Anh. Mỗi lần tạo có thể ra một người hơi khác; "
+                                    "chưa ưng thì bấm **Tạo giọng** lại để thử.")
+                    with gr.Group(visible=False) as g_clone:
+                        v_audio = gr.Audio(label="File giọng mẫu 10–20 giây (tải lên hoặc thu âm)",
+                                           type="filepath", sources=["upload", "microphone"])
+                        v_text = gr.Textbox(label="Lời trong file mẫu (không bắt buộc)", lines=2,
+                                            info="Bỏ trống thì OmniVoice tự nghe.")
                     btn_voice = gr.Button("Tạo giọng", variant="primary")
                 with gr.Column():
                     v_msg = gr.Markdown()
@@ -234,8 +265,10 @@ def build_ui() -> gr.Blocks:
         btn_run.click(on_run, inputs=[files, lang, voice, duration, use_qa],
                       outputs=[prog, log, video, files_out, table, notes, job_path])
         btn_revoice.click(on_revoice, inputs=[job_path, table], outputs=[video, files_out, table])
-        v_lang.change(lambda c: (f"{c}_nam", f"Nam ({c})"), inputs=v_lang, outputs=[v_id, v_label])
-        btn_voice.click(on_create_voice, inputs=[v_lang, v_id, v_label, v_audio, v_text],
+        v_mode.change(lambda m: (gr.update(visible=m == MODE_DESIGN), gr.update(visible=m == MODE_CLONE)),
+                      inputs=v_mode, outputs=[g_design, g_clone])
+        v_lang.change(lambda c: (f"{c}_nam_2", f"Nam 2 ({c})"), inputs=v_lang, outputs=[v_id, v_label])
+        btn_voice.click(on_create_voice, inputs=[v_mode, v_lang, v_id, v_label, v_audio, v_text, *picks],
                         outputs=[v_sample, v_msg]).then(voice_choices, inputs=lang, outputs=voice)
     return demo
 

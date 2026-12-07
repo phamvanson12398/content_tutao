@@ -52,7 +52,8 @@ class Lang:
         raise ValueError(f"Không có giọng '{voice_id}' trong languages/{self.code}.yaml")
 
     def voice_path(self, voice_id: str | None) -> Path:
-        p = Path(self.voice(voice_id)["file"])
+        v = self.voice(voice_id)
+        p = Path(v.get("file") or f"voices/{self.code}/{v['id']}.pt")
         return p if p.is_absolute() else ROOT / p
 
     def font_file(self, role: str) -> str:

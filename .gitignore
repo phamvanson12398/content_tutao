@@ -9,3 +9,4 @@ voices/**/*.wav
 *.log
 .agy_login_ok
 logs/
+voices/**/*.design.txt

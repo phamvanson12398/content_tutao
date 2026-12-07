@@ -71,8 +71,9 @@ def cmd_check(args, settings):
         for role in ("title", "subtitle"):
             f = FONT_DIR / lang.font_file(role)
             line(f.exists(), f"font {lang.code}/{role}: {f.name}")
-        made = [v["id"] for v in lang.voices if lang.voice_path(v["id"]).exists()]
-        print(f"       giọng {lang.code}: {', '.join(made) if made else 'chưa tạo (scripts/make_voice.py)'}")
+        ready = [v["id"] + (" (mô tả)" if v.get("design") else "") for v in lang.voices
+                 if v.get("design") or lang.voice_path(v["id"]).exists()]
+        print(f"       giọng {lang.code}: {', '.join(ready) if ready else 'chưa có (tab Tạo giọng đọc)'}")
     return 0 if ok else 1
 
 

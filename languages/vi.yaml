@@ -10,6 +10,9 @@ fonts:
   subtitle: { file: BeVietnamPro-Bold.ttf, family: "Be Vietnam Pro Bold" }
 # tts_model: termanteus/omnivoice-vietnamese   # bỏ dấu # để dùng bản tinh chỉnh tiếng Việt (nghe thử trước)
 sample_text: "Xin chào các bạn, hôm nay chúng ta cùng xem một tình huống giao thông khó tin."
+# Giọng đọc. design = mô tả giọng (OmniVoice tự tạo giọng, không cần file mẫu).
+# Các từ dùng được: male/female; child, teenager, young adult, middle-aged, elderly;
+# very low pitch ... very high pitch; whisper; ... accent (chỉ tiếng Anh). Đổi design thì giọng được tạo lại.
 voices:
-  - { id: vi_nam, file: voices/vi/nam.pt, label: "Nam (vi)" }
-  - { id: vi_nu, file: voices/vi/nu.pt, label: "Nữ (vi)" }
+  - { id: vi_nam, design: "male, middle-aged, low pitch", file: voices/vi/nam.pt, label: "Nam (vi)" }
+  - { id: vi_nu, design: "female, young adult, moderate pitch", file: voices/vi/nu.pt, label: "Nữ (vi)" }

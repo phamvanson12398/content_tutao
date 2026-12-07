@@ -9,6 +9,9 @@ fonts:
   title: { file: Anton-Regular.ttf, family: "Anton" }
   subtitle: { file: BeVietnamPro-Bold.ttf, family: "Be Vietnam Pro Bold" }
 sample_text: "Hi everyone, today we're looking at an unbelievable moment on the road."
+# Giọng đọc. design = mô tả giọng (OmniVoice tự tạo giọng, không cần file mẫu).
+# Các từ dùng được: male/female; child, teenager, young adult, middle-aged, elderly;
+# very low pitch ... very high pitch; whisper; ... accent (chỉ tiếng Anh). Đổi design thì giọng được tạo lại.
 voices:
-  - { id: en_male, file: voices/en/male.pt, label: "Male (en)" }
-  - { id: en_female, file: voices/en/female.pt, label: "Female (en)" }
+  - { id: en_male, design: "male, middle-aged, low pitch, american accent", file: voices/en/male.pt, label: "Male (en)" }
+  - { id: en_female, design: "female, young adult, moderate pitch, american accent", file: voices/en/female.pt, label: "Female (en)" }

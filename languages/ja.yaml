@@ -9,6 +9,9 @@ fonts:
   title: { file: DelaGothicOne-Regular.ttf, family: "Dela Gothic One" }
   subtitle: { file: MPLUS1p-Bold.ttf, family: "M PLUS 1p Bold" }
 sample_text: "皆さんこんにちは、今日は信じられない道路の瞬間を一緒に見ていきましょう。"
+# Giọng đọc. design = mô tả giọng (OmniVoice tự tạo giọng, không cần file mẫu).
+# Các từ dùng được: male/female; child, teenager, young adult, middle-aged, elderly;
+# very low pitch ... very high pitch; whisper; ... accent (chỉ tiếng Anh). Đổi design thì giọng được tạo lại.
 voices:
-  - { id: ja_male, file: voices/ja/male.pt, label: "Nam (ja)" }
-  - { id: ja_female, file: voices/ja/female.pt, label: "Nữ (ja)" }
+  - { id: ja_male, design: "male, middle-aged, low pitch", file: voices/ja/male.pt, label: "Nam (ja)" }
+  - { id: ja_female, design: "female, young adult, moderate pitch", file: voices/ja/female.pt, label: "Nữ (ja)" }

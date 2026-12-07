@@ -9,6 +9,9 @@ fonts:
   title: { file: ZCOOLKuaiLe-Regular.ttf, family: "ZCOOL KuaiLe" }
   subtitle: { file: ZCOOLKuaiLe-Regular.ttf, family: "ZCOOL KuaiLe" }
 sample_text: "大家好，今天我们一起来看一段难以置信的道路瞬间。"
+# Giọng đọc. design = mô tả giọng (OmniVoice tự tạo giọng, không cần file mẫu).
+# Các từ dùng được: male/female; child, teenager, young adult, middle-aged, elderly;
+# very low pitch ... very high pitch; whisper; ... accent (chỉ tiếng Anh). Đổi design thì giọng được tạo lại.
 voices:
-  - { id: zh_male, file: voices/zh/male.pt, label: "Nam (zh)" }
-  - { id: zh_female, file: voices/zh/female.pt, label: "Nữ (zh)" }
+  - { id: zh_male, design: "male, middle-aged, low pitch", file: voices/zh/male.pt, label: "Nam (zh)" }
+  - { id: zh_female, design: "female, young adult, moderate pitch", file: voices/zh/female.pt, label: "Nữ (zh)" }

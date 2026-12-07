@@ -29,6 +29,38 @@ def test_create_new_voice_appends_to_yaml(tmp_langs, tmp_path, settings):
     assert (tmp_langs / "ko.yaml").read_text(encoding="utf-8").count("ko_nu_tre,") == 1
 
 
+def test_builtin_voice_is_designed_once_then_reused(tmp_langs, tmp_path, settings):
+    from shortsforge.tts import FakeEngine, ensure_voice
+
+    lang = lang_mod.load_lang("vi")
+    p = ensure_voice(lang, "vi_nu", settings)
+    assert p.exists() and p.with_suffix(".ref.wav").exists()
+    assert FakeEngine.designed == ["female, young adult, moderate pitch"]
+    ensure_voice(lang, "vi_nu", settings)
+    assert len(FakeEngine.designed) == 1  # đã khoá giọng: không tạo lại
+
+
+def test_create_designed_voice_and_change_design(tmp_langs, tmp_path, settings):
+    from shortsforge.tts import FakeEngine
+
+    voices_mod.create_designed_voice("ko", "ko_ba", "Bà (ko)", "Female, Elderly, low pitch", settings)
+    v = next(v for v in lang_mod.load_lang("ko").voices if v["id"] == "ko_ba")
+    assert v["design"] == "female, elderly, low pitch"
+    voices_mod.create_designed_voice("ko", "ko_ba", "Bà (ko)", "female, elderly, high pitch", settings)
+    text = (tmp_langs / "ko.yaml").read_text(encoding="utf-8")
+    assert text.count("id: ko_ba,") == 1 and "elderly, high pitch" in text
+    assert FakeEngine.designed[-1] == "female, elderly, high pitch"  # đổi mô tả thì tạo lại
+
+
+def test_bad_design_rejected(tmp_langs, settings):
+    from shortsforge.tts import TTSError
+
+    with pytest.raises(TTSError):
+        voices_mod.create_designed_voice("vi", "vi_x", "x", "male, giọng ấm", settings)
+    with pytest.raises(TTSError):
+        voices_mod.create_designed_voice("vi", "vi_x", "x", "male, female", settings)
+
+
 def test_bad_voice_id_rejected(tmp_langs, tmp_path, settings):
     ref = tmp_path / "ref.wav"
     ref.write_bytes(b"x")
