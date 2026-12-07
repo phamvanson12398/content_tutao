@@ -83,10 +83,9 @@ title_bottom = video_y - 30            # tiêu đề bám sát phía trên video
 - Clip ngang 16:9 (camera hành trình): **cắt bớt hai bên còn khoảng 4:3** (giữ phần giữa,
   nơi có hành động) → video 1080×810, nằm ở y 555 → 1365.
 - Clip gần vuông: giữ nguyên tỉ lệ, ví dụ 1:1 → 1080×1080.
-- Clip dọc (quay bằng điện thoại, hẹp hơn 0.9): tiêu đề ở trên cùng, **video chạy từ ngay dưới tiêu đề
-  xuống tận đáy màn hình** (1080×1590, y 330 → 1920), không để khoảng trắng phía dưới. Phần thừa trên/dưới của
-  khung gốc bị cắt; dùng `crop_y` (0–1, mặc định 0.5) để giữ phần có hành động.
-- Chữ (lời dẫn, thoại) luôn nằm **trên mốc y 1560**, vì dưới đó TikTok/Shorts đặt caption và nút.
+- Clip dọc: cắt về 1080×1200 (tối đa), giữ phần có hành động (`crop_y` 0–1 chọn tâm vùng cắt theo chiều dọc,
+  mặc định 0.5).
+- Phần trắng **phía dưới** để trống, không đặt chữ, vì TikTok/Shorts đặt caption và nút ở đó.
 - Vị trí tiêu đề **đổi theo chiều cao video của từng câu chuyện**: luôn bám ngay phía trên video.
 
 ## 5. Chữ

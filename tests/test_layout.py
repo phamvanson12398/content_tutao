@@ -5,12 +5,13 @@ from shortsforge.plan import check_plan
 from shortsforge.render import H_OUT, SAFE_BOTTOM, SegLayout, _arrow_points, chat_shown
 
 
-def test_portrait_clip_fills_to_bottom():
+def test_portrait_clip_keeps_white_space_below():
     lay = SegLayout({}, 1080, 1920)
-    assert lay.y0 + lay.vh == H_OUT  # không còn khoảng trắng dưới đáy
+    assert lay.vh == 1200 and lay.y0 == 360
+    assert lay.y0 + lay.vh < H_OUT  # phía dưới để trắng như video mẫu
     assert lay.y0 + lay.text_bottom <= SAFE_BOTTOM
     x, y, w, h = lay.base
-    assert abs(w / h - 1080 / lay.vh) < 0.01 and w == 1080
+    assert w == 1080 and abs(w / h - 0.9) < 0.01
 
 
 def test_landscape_clip_keeps_4_3_centered():

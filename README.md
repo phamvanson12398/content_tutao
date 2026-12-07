@@ -146,5 +146,3 @@ cả khi không có agy và GPU. Test chạy trọn 8 trạm, vòng sửa khi c�
 - Trước khi agy xem clip, tool nghe lời thoại trong clip bằng Whisper (`openai/whisper-large-v3-turbo`, tải
   khoảng 1,6 GB lần đầu) và ghi kèm mốc giây vào `work/transcripts/`, để ô chat hiện đúng lúc người nói.
   Tắt bằng `asr: enabled: false` trong `settings.yaml`; lỗi ở bước này chỉ bị bỏ qua.
-- Clip quay dọc được dựng kéo dài từ dưới tiêu đề xuống tận đáy màn hình; clip ngang giữ khuôn 4:3 ở giữa
-  như video mẫu.

@@ -18,8 +18,7 @@ from .stickers import StickerError, load_emoji, load_sticker
 W_OUT, H_OUT, FPS, SR = 1080, 1920, 30, 48000
 RED_RGB = (227, 20, 27)
 MARGIN = 24
-PORTRAIT_MAX = 0.9   # khung gốc hẹp hơn tỉ lệ này = clip quay dọc
-PORTRAIT_Y0 = 330    # clip dọc: video bắt đầu ngay dưới tiêu đề và kéo tới đáy màn hình
+PORTRAIT_MAX = 0.9   # clip dọc bị cắt về tỉ lệ này
 SAFE_BOTTOM = 1560   # chữ dưới cùng đặt trên mốc này (phía dưới là nút và mô tả của TikTok / Shorts)
 ARROW_LEN = 170      # độ dài mũi tên (px trên video đã dựng)
 ARROW_GAP = 18       # mũi tên dừng cách vật bấy nhiêu px
@@ -76,17 +75,12 @@ class SegLayout:
     def __init__(self, seg: dict, src_w: int, src_h: int):
         self.W, self.H = src_w, src_h
         aspect = src_w / src_h
-        if aspect < PORTRAIT_MAX:
-            # clip quay dọc: video chạy từ dưới tiêu đề xuống tận đáy màn hình, không để khoảng trắng
-            self.y0 = PORTRAIT_Y0
-            self.vh = H_OUT - PORTRAIT_Y0
-            target = W_OUT / self.vh
-        else:
-            # clip ngang / gần vuông: khuôn 4:3 giữa màn hình như video mẫu
-            target = 4 / 3 if aspect >= 4 / 3 else aspect
-            self.vh = min(1200, int(round(W_OUT / target / 2) * 2))
-            target = W_OUT / self.vh
-            self.y0 = 960 - self.vh // 2
+        # khuôn như video mẫu: clip ngang cắt về 4:3, clip gần vuông giữ nguyên, clip dọc cắt về 0.9
+        # (cao tối đa 1200); video nằm giữa màn hình, phía dưới để trắng
+        target = 4 / 3 if aspect >= 4 / 3 else max(aspect, PORTRAIT_MAX)
+        self.vh = min(1200, int(round(W_OUT / target / 2) * 2))
+        target = W_OUT / self.vh
+        self.y0 = 960 - self.vh // 2
         self.target = target
         vw = src_h * target if aspect > target else src_w
         vh = src_w / target if aspect < target else src_h
