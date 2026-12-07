@@ -5,7 +5,8 @@ video tổng hợp camera hành trình mẫu: video nằm giữa màn hình, ti�
 5 kiểu phụ đề, vòng tròn, zoom, làm mờ mặt và biển số.
 
 - **agy CLI** (Antigravity) xem clip, phân tích và viết **kế hoạch dựng** (`edit_plan.json`): đoạn cắt,
-  tiêu đề, lời dẫn, chỗ khoanh / mũi tên / zoom, ô chat, bong bóng thoại, meme, vùng làm mờ.
+  tiêu đề, lời dẫn, **chỗ dừng hình để phân tích**, chỗ khoanh / mũi tên / zoom, ô chat, bong bóng thoại,
+  meme, vùng làm mờ.
 - **Code Python** tự **vẽ video** theo kế hoạch đó, đúng phong cách mẫu, và bắt buộc mỗi câu chuyện có
   đủ phân tích, meme và ô chat (thiếu thì gửi agy làm lại).
 - **OmniVoice** (mã nguồn mở, chạy trên card NVIDIA của bạn) đọc lời bằng ngôn ngữ đã chọn.

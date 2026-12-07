@@ -19,38 +19,57 @@ class Piece:
     speed: float
     out0: float       # giây bắt đầu trên video đã dựng
     replay: bool = False
+    freeze: int = 0   # >0: đoạn dừng hình số mấy của câu chuyện (hình đứng yên tại giây a)
+    hold: float = 0.0  # độ dài đoạn dừng hình
 
     @property
     def out_len(self) -> float:
-        return (self.b - self.a) / self.speed
+        return self.hold if self.freeze else (self.b - self.a) / self.speed
 
     @property
     def out1(self) -> float:
         return self.out0 + self.out_len
 
     def to_out(self, t: float) -> float:
-        return self.out0 + (t - self.a) / self.speed
+        return self.out0 if self.freeze else self.out0 + (t - self.a) / self.speed
 
     def to_src(self, t_out: float) -> float:
-        return self.a + (t_out - self.out0) * self.speed
+        return self.a if self.freeze else self.a + (t_out - self.out0) * self.speed
+
+
+def _events(seg: dict) -> list[tuple[float, int, str, int, float]]:
+    """Các điểm chèn trong một câu chuyện: dừng hình và phát lại chậm, theo thứ tự giây gốc."""
+    ev = []
+    for k, f in enumerate(seg.get("freezes") or [], 1):
+        if seg["start"] <= f["at"] <= seg["end"] and f["dur"] > 0:
+            ev.append((f["at"], 0, "freeze", k, f["dur"]))
+    rep = seg.get("replay")
+    if rep and seg["start"] <= rep["start"] < rep["end"] <= seg["end"]:
+        ev.append((rep["end"], 1, "replay", 0, 0.0))
+    return sorted(ev)
 
 
 def build_timeline(plan: dict) -> list[Piece]:
     pieces: list[Piece] = []
     t = 0.0
-    for seg in plan["segments"]:
-        rep = seg.get("replay")
-        if rep and seg["start"] <= rep["start"] < rep["end"] <= seg["end"]:
-            parts = [(seg["start"], rep["end"], 1.0, False), (rep["start"], rep["end"], REPLAY_SPEED, True),
-                     (rep["end"], seg["end"], 1.0, False)]
-        else:
-            parts = [(seg["start"], seg["end"], 1.0, False)]
-        for a, b, sp, is_rep in parts:
-            if b - a <= 1e-3:
-                continue
-            p = Piece(seg, a, b, sp, t, is_rep)
+
+    def add(p: Piece) -> None:
+        nonlocal t
+        if p.out_len > 1e-3:
             pieces.append(p)
             t = p.out1
+
+    for seg in plan["segments"]:
+        cur = seg["start"]
+        for x, _, kind, k, dur in _events(seg):
+            add(Piece(seg, cur, x, 1.0, t))
+            cur = x
+            if kind == "freeze":
+                add(Piece(seg, x, x, 1.0, t, freeze=k, hold=dur))
+            else:
+                rep = seg["replay"]
+                add(Piece(seg, rep["start"], rep["end"], REPLAY_SPEED, t, replay=True))
+        add(Piece(seg, cur, seg["end"], 1.0, t))
     return pieces
 
 
@@ -62,8 +81,17 @@ def item_windows(item: dict, pieces: list[Piece]) -> list[tuple[float, float, Pi
     """Các khoảng [bắt đầu, kết thúc] trên video đã dựng mà item hiện ra."""
     out = []
     a, b = item["t"]
+    fz = item.get("freeze")
     for p in pieces:
         if p.seg["id"] != item["seg"]:
+            continue
+        if fz:  # item của đoạn dừng hình: t tính bằng giây kể từ lúc dừng
+            if p.freeze == fz and min(b, p.hold) - a > 1e-3:
+                out.append((p.out0 + a, p.out0 + min(b, p.hold), p))
+            continue
+        if p.freeze:  # đoạn dừng hình chỉ giữ lại làm mờ của khung hình đó
+            if item["type"] == "blur" and a - TOL <= p.a <= b + TOL:
+                out.append((p.out0, p.out1, p))
             continue
         if p.replay and item["type"] not in VISUAL_IN_REPLAY:
             continue
@@ -76,7 +104,7 @@ def item_windows(item: dict, pieces: list[Piece]) -> list[tuple[float, float, Pi
 def out_to_src(pieces: list[Piece], seg_id: int, t_out: float) -> float | None:
     """Đổi giây trên video đã dựng về giây trong clip gốc (bỏ qua đoạn phát chậm)."""
     for p in pieces:
-        if p.seg["id"] == seg_id and not p.replay and p.out0 - TOL <= t_out <= p.out1 + TOL:
+        if p.seg["id"] == seg_id and not p.replay and not p.freeze and p.out0 - TOL <= t_out <= p.out1 + TOL:
             return round(min(max(p.to_src(t_out), p.a), p.b), 3)
     return None
 
@@ -117,7 +145,7 @@ def edit_notes(plan: dict, pieces: list[Piece]) -> dict:
                      "summary": seg.get("summary", "")})
     th = plan["thumbnail"]
     thumb = next((p.to_out(min(max(th["t"], p.a), p.b)) for p in pieces
-                  if p.seg["id"] == th["seg"] and not p.replay and p.a - TOL <= th["t"] <= p.b + TOL),
+                  if p.seg["id"] == th["seg"] and not p.replay and not p.freeze and p.a - TOL <= th["t"] <= p.b + TOL),
                  segs[0]["start"] + 1 if segs else 0)
     return {"lang": plan["lang"], "duration": round(total_duration(pieces), 2),
             "duration_reason": plan["duration_reason"], "segments": segs,
@@ -153,6 +181,12 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
                 problems.append(f"Câu chuyện {sid}: `replay` phải nằm trong [{seg['start']}, {seg['end']}].")
             elif not 1.0 <= rep["end"] - rep["start"] <= 5.0:
                 problems.append(f"Câu chuyện {sid}: đoạn `replay` nên dài 1–5 giây (đang {_num(rep['end'] - rep['start'])}s).")
+        for k, f in enumerate(seg.get("freezes") or [], 1):
+            if not seg["start"] <= f["at"] <= seg["end"]:
+                problems.append(f"Câu chuyện {sid}: `freezes[{k - 1}].at` = {f['at']} phải nằm trong "
+                                f"[{seg['start']}, {seg['end']}].")
+            if not 1.5 <= f["dur"] <= 8:
+                problems.append(f"Câu chuyện {sid}: dừng hình số {k} nên dài 1,5–8 giây (đang {_num(f['dur'])}s).")
 
     pieces = build_timeline(plan)
     total = total_duration(pieces)
@@ -163,6 +197,7 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
         problems.append("`thumbnail.seg` không trùng id câu chuyện nào.")
 
     per_seg: dict[int, dict[str, int]] = {sid: {} for sid in segs}
+    frozen: dict[tuple[int, int], list[str]] = {}
     emphasis: dict[int, list[tuple[float, float, str]]] = {sid: [] for sid in segs}
     for n, it in enumerate(plan["items"], 1):
         kind, sid = it["type"], it["seg"]
@@ -175,7 +210,21 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
         if b <= a:
             problems.append(f"{label}: `t` kết thúc phải lớn hơn bắt đầu.")
             continue
-        if a < seg["start"] - TOL or b > seg["end"] + TOL:
+        fz = it.get("freeze")
+        freezes = seg.get("freezes") or []
+        if fz:
+            if fz > len(freezes):
+                problems.append(f"{label}: `freeze` = {fz} nhưng câu chuyện {sid} chỉ có {len(freezes)} lần dừng hình.")
+                continue
+            dur = freezes[fz - 1]["dur"]
+            if b > dur + TOL:
+                problems.append(f"{label}: trong dừng hình, `t` tính từ lúc dừng (0 → {_num(dur)}), "
+                                f"đang là [{_num(a)}, {_num(b)}].")
+            if kind in EMPHASIS:
+                frozen.setdefault((sid, fz), []).append(kind)
+            if kind == "narration":
+                frozen.setdefault((sid, fz), []).append(kind)
+        elif a < seg["start"] - TOL or b > seg["end"] + TOL:
             problems.append(f"{label}: `t` = [{_num(a)}, {_num(b)}] phải nằm trong câu chuyện {sid} "
                             f"[{_num(seg['start'])}, {_num(seg['end'])}] (giây trong clip gốc).")
         per_seg[sid][kind] = per_seg[sid].get(kind, 0) + 1
@@ -194,7 +243,16 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
             if w <= 0.02 or h <= 0.02 or x + w > 1.001 or y + h > 1.001:
                 problems.append(f"{label}: `box` = {it['box']} phải nằm trong khung (x+rộng ≤ 1, y+cao ≤ 1).")
         if kind in EMPHASIS:
-            emphasis[sid].append((a, b, kind))
+            emphasis[sid].append((fz or 0, a, b, kind))
+        if kind == "narration" and not fz:
+            cuts = [f["at"] for f in seg.get("freezes") or []]
+            if seg.get("replay"):
+                cuts.append(seg["replay"]["end"])
+            for x in cuts:
+                if a + TOL < x < b - TOL:
+                    problems.append(f"{label}: lời dẫn [{_num(a)}, {_num(b)}] bị cắt ngang bởi điểm dừng hình / "
+                                    f"phát lại ở {_num(x)}s. Kết thúc câu trước {_num(x)}s, hoặc đặt câu vào trong "
+                                    "đoạn dừng hình (`freeze`).")
 
     for sid, counts in per_seg.items():
         if not counts.get("narration"):
@@ -209,9 +267,22 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
         if seg["end"] - seg["start"] >= 12 and not any(counts.get(k) for k in DIALOGUE):
             problems.append(f"Câu chuyện {sid}: chưa có ô chat. Thêm ít nhất một `chat` (hoặc `bubble`) thể hiện "
                             "lời hay suy nghĩ của người trong clip (STYLE.md mục 5.3).")
+        freezes = seg.get("freezes") or []
+        if seg["end"] - seg["start"] >= 8 and not freezes:
+            problems.append(f"Câu chuyện {sid}: chưa dừng hình để phân tích. Thêm `freezes` (dừng hình 2–5 giây ở "
+                            "khoảnh khắc quan trọng) và các item `freeze` khoanh / chỉ / giải thích trên hình đứng yên "
+                            "(STYLE.md mục 6a).")
+        for k in range(1, len(freezes) + 1):
+            got = frozen.get((sid, k), [])
+            if not any(x in EMPHASIS for x in got):
+                problems.append(f"Câu chuyện {sid}: dừng hình số {k} chưa có phân tích. Thêm item `circle`, `arrow` "
+                                f"hoặc `zoom` có `\"freeze\": {k}`.")
+            if "narration" not in got:
+                problems.append(f"Câu chuyện {sid}: dừng hình số {k} chưa có lời giải thích. Thêm `narration` có "
+                                f"`\"freeze\": {k}`.")
         spans = sorted(emphasis[sid])
-        for (a1, b1, k1), (a2, b2, k2) in zip(spans, spans[1:]):
-            if a2 < b1 - TOL:
+        for (f1, a1, b1, k1), (f2, a2, b2, k2) in zip(spans, spans[1:]):
+            if f1 == f2 and a2 < b1 - TOL:
                 problems.append(f"Câu chuyện {sid}: `{k1}` [{_num(a1)}, {_num(b1)}] và `{k2}` [{_num(a2)}, {_num(b2)}] "
                                 "chồng nhau. Mỗi lúc chỉ một hiệu ứng nhấn mạnh.")
     return problems

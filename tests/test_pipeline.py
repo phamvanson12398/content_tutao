@@ -42,12 +42,14 @@ def test_full_pipeline_with_fake_agy(settings, clip):
                        progress=lambda s, st, m: events.append((s, st)))
     final = probe(res["video"])
     assert (final["width"], final["height"]) == (1080, 1920)
-    assert final["has_audio"] and abs(final["duration"] - (8 + 1.9 / 0.6)) < 0.3  # cộng đoạn phát chậm
+    assert final["has_audio"] and abs(final["duration"] - (8 + 3 + 1.9 / 0.6)) < 0.3  # cộng dừng hình và phát chậm
     assert res["thumbnail"].exists()
     assert "#camhanhtrinh" in res["caption"].read_text(encoding="utf-8")
     assert all((s, "ok") in events for s in range(1, 9))
     job = Job(res["job"])
-    assert (job.tts_dir / "002.wav").exists() and not (job.tts_dir / "003.wav").exists()  # câu voice=false không đọc
+    assert (job.tts_dir / "003.wav").exists() and not (job.tts_dir / "004.wav").exists()  # câu voice=false không đọc
+    lines = job.load_json("voice_script.json")["lines"]
+    assert lines[1]["text"].startswith("Dừng lại") and abs(lines[1]["t"][0] - 3.3) < 0.05  # đọc trong lúc dừng hình
     assert {"edit_plan.json", "voice_script.json", "edit_notes.json", "video_novoice.mp4"} <= {
         p.name for p in job.out.iterdir()}
 
@@ -93,7 +95,7 @@ def test_manual_edit_revoices_only_changed_line(settings, clip):
     assert (job.tts_dir / "001.wav").stat().st_mtime_ns == before
     assert job.load_json("voice_script.json")["lines"][1]["text"] == "Sợi dây câu chắn ngang"
     plan = json.loads(job.edit_plan.read_text(encoding="utf-8"))
-    assert plan["items"][2]["text"] == "Sợi dây câu chắn ngang"  # phụ đề trong video cũng đổi theo
+    assert plan["items"][lines[1]["item"]]["text"] == "Sợi dây câu chắn ngang"  # phụ đề trong video cũng đổi theo
 
     lines[0]["t"] = [0.3, 0.6]  # quá ngắn → bị từ chối, không ghi đè
     problems, out = update_script_and_revoice(job, lines, settings)
@@ -105,6 +107,26 @@ def test_plan_without_analysis_or_meme_goes_to_fix(settings, clip, monkeypatch):
     res = run_pipeline([clip], "vi", None, None, settings, qa=False)
     fix = (Job(res["job"]).path / "FIX.md").read_text(encoding="utf-8")
     assert "chưa có `meme`" in fix and "chưa có phân tích" in fix
+
+
+def test_freeze_frame_timeline_and_checks():
+    from shortsforge.plan import build_timeline, check_plan, item_windows
+
+    seg = {"id": 1, "source": "input/a.mp4", "start": 0, "end": 10, "mood": "drama", "emoji": "🚗",
+           "title_line1": "a", "title_line2": "b", "summary": "", "freezes": [{"at": 4, "dur": 3}]}
+    plan = {"lang": "vi", "duration_reason": "x", "segments": [seg], "thumbnail": {"seg": 1, "t": 1},
+            "publish": {"title": "", "caption": "", "hashtags": []},
+            "items": [{"seg": 1, "t": [1, 3], "type": "narration", "text": "một hai"},
+                      {"seg": 1, "t": [3, 6], "type": "narration", "text": "ba bốn"},
+                      {"seg": 1, "t": [5, 6], "type": "meme", "sticker": "shock"},
+                      {"seg": 1, "t": [0.5, 2], "type": "circle", "at": [0.5, 0.5], "freeze": 1}]}
+    pieces = build_timeline(plan)
+    assert [(p.freeze, round(p.out0, 2), round(p.out1, 2)) for p in pieces] == [(0, 0, 4), (1, 4, 7), (0, 7, 13)]
+    assert [(a, b) for a, b, _ in item_windows(plan["items"][3], pieces)] == [(4.5, 6)]
+    assert [(a, b) for a, b, _ in item_windows(plan["items"][2], pieces)] == [(8, 9)]  # sau dừng hình lùi 3s
+    probs = "\n".join(check_plan(plan, {"input/a.mp4": 10}, 180))
+    assert "bị cắt ngang bởi điểm dừng hình" in probs and "chưa có lời giải thích" in probs
+    assert "chưa có phân tích" not in probs.replace("dừng hình số 1 chưa có phân tích", "")
 
 
 def test_task_lists_memes_and_grid_frames(settings, clip, tmp_path):

@@ -26,6 +26,8 @@ $clip_list
 5. Tự kiểm: mọi mốc `t` nằm trong đoạn `[start, end]` của câu chuyện; toạ độ đúng vật cần chỉ.
 
 ## Mức tối thiểu cho MỖI câu chuyện (code sẽ kiểm tra, thiếu là phải làm lại)
+- Câu chuyện từ 8 giây: ≥ 1 lần **dừng hình để phân tích** (`freezes`), mỗi lần có `circle`/`arrow`/`zoom`
+  và một `narration` giải thích, gắn `"freeze": k` (`STYLE.md` mục 6a). Đây là phần quan trọng nhất.
 - ≥ 1 `narration` (lời dẫn), thường 1 câu mỗi 3–6 giây khi không có tiếng thoại quan trọng.
 - ≥ 1 phân tích `circle` / `arrow` / `zoom` vào chi tiết quan trọng (thường 2–4).
 - ≥ 1 `meme` phản ứng hợp cảm xúc (thường 1–3, đặt ở khoảnh khắc đỉnh điểm hoặc phản ứng).
@@ -45,11 +47,15 @@ $meme_list
   "segments": [
     {"id": 1, "source": "input/01_clip.mp4", "start": 3.0, "end": 41.5, "crop_x": 0.5,
      "mood": "drama", "emoji": "🚗", "title_line1": "...", "title_line2": "...",
-     "summary": "...", "replay": {"start": 21.0, "end": 24.0}}
+     "summary": "...", "replay": {"start": 21.0, "end": 24.0},
+     "freezes": [{"at": 19.5, "dur": 4.0}]}
   ],
   "items": [
     {"seg": 1, "t": [3.0, 6.5], "type": "narration", "text": "..."},
     {"seg": 1, "t": [7.0, 10.0], "type": "narration", "text": "...", "highlight": {"word": "...", "color": "red"}},
+    {"seg": 1, "freeze": 1, "t": [0.2, 3.8], "type": "narration", "text": "Dừng lại một chút: ..."},
+    {"seg": 1, "freeze": 1, "t": [0.3, 2.0], "type": "circle", "at": [0.62, 0.48], "r": 0.07},
+    {"seg": 1, "freeze": 1, "t": [2.0, 3.9], "type": "arrow", "from": [0.2, 0.8], "to": [0.55, 0.55]},
     {"seg": 1, "t": [12.0, 14.0], "type": "circle", "at": [0.62, 0.48], "r": 0.07},
     {"seg": 1, "t": [14.5, 16.5], "type": "arrow", "from": [0.2, 0.8], "to": [0.55, 0.55]},
     {"seg": 1, "t": [17.0, 20.0], "type": "zoom", "box": [0.45, 0.35, 0.3, 0.3]},
@@ -68,7 +74,8 @@ $meme_list
 }
 ```
 
-Mốc `t` của item là **giây trong clip gốc** của câu chuyện `seg` (không phải giây trên video đã dựng).
+Mốc `t` của item là **giây trong clip gốc** của câu chuyện `seg` (không phải giây trên video đã dựng),
+trừ item có `"freeze": k`: khi đó `t` tính từ lúc dừng hình.
 Lời đọc lấy từ các dòng `narration` (đặt `"voice": false` nếu chỉ hiện chữ).
 
 Không hỏi lại. Khi đã viết xong `out/edit_plan.json`, tạo file rỗng `out/DONE`.

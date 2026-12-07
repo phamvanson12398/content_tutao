@@ -34,8 +34,8 @@ def write_plan(mode: str | None):
              if mode == "too_fast" else "Tài xế này đang chạy vào con đường ven sông")
     items = [
         {"seg": 1, "t": [0.1, 2.5], "type": "narration", "text": first},
-        {"seg": 1, "t": [2.6, 3.4], "type": "shout", "text": "Ơ kìa!"},
-        {"seg": 1, "t": [3.5, 6.0], "type": "narration", "text": "Một sợi dây câu chắn ngang đường",
+        {"seg": 1, "t": [2.6, 3.1], "type": "shout", "text": "Ơ kìa!"},
+        {"seg": 1, "t": [3.3, 4.95], "type": "narration", "text": "Một sợi dây câu chắn ngang đường",
          "highlight": {"word": "dây câu", "color": "yellow"}},
         {"seg": 1, "t": [7.0, 7.9], "type": "narration", "text": "Bạn có thấy không?", "voice": False},
         {"seg": 1, "t": [0.5, 2.0], "type": "zoom", "box": [0.4, 0.3, 0.3, 0.3]},
@@ -48,15 +48,19 @@ def write_plan(mode: str | None):
         {"seg": 1, "t": [6.0, 7.5], "type": "bubble", "text": "Xin lỗi anh ạ!", "at": [0.3, 0.55]},
         {"seg": 1, "t": [1.0, 2.0], "type": "aside", "text": "(đi câu thôi mà)", "at": [0.7, 0.3]},
         {"seg": 1, "t": [2.5, 3.0], "type": "sfx", "text": "KÉTTT!"},
+        {"seg": 1, "freeze": 1, "t": [0.1, 2.9], "type": "narration", "text": "Dừng lại, nhìn sợi dây này"},
+        {"seg": 1, "freeze": 1, "t": [0.2, 1.5], "type": "circle", "at": [0.5, 0.45], "r": 0.1, "dashed": True},
+        {"seg": 1, "freeze": 1, "t": [1.5, 2.9], "type": "arrow", "from": [0.15, 0.85], "to": [0.45, 0.5]},
         {"seg": 1, "t": [0.0, 3.0], "type": "blur", "box": [0.1, 0.6, 0.15, 0.08], "box_end": [0.2, 0.62, 0.15, 0.08]},
     ]
     if mode == "no_meme":
-        items = [i for i in items if i["type"] not in ("meme", "circle", "arrow", "zoom")]
+        items = [i for i in items if i["type"] not in ("meme", "circle", "arrow", "zoom") and not i.get("freeze")]
     plan = {
         "lang": lang, "duration_reason": "Clip ngắn, giữ trọn mạch truyện.",
         "segments": [{"id": 1, "source": src, "start": 0, "end": 8.0, "crop_x": 0.5, "mood": "drama",
                       "emoji": "🚗", "title_line1": "Khoảnh khắc khó tin", "title_line2": "ngay trước mắt",
-                      "summary": "Xe vướng dây câu", "replay": {"start": 5.0, "end": 6.9}}],
+                      "summary": "Xe vướng dây câu", "replay": {"start": 5.0, "end": 6.9},
+                      "freezes": [{"at": 3.2, "dur": 3.0}]}],
         "items": items,
         "thumbnail": {"seg": 1, "t": 4.0},
         "publish": {"title": "Khoảnh khắc khó tin", "caption": "Bạn có thấy sợi dây không?",

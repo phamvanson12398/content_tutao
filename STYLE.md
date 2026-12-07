@@ -120,6 +120,20 @@ giống các kênh tổng hợp camera hành trình:
 - **Icon hình bóng** (ví dụ cảnh sát): dùng khi kể lại lời một người không có mặt. Icon phóng ra rồi thu về góc trái, chữ hiện từng chữ một.
 - Tối đa **một** hiệu ứng nhấn mạnh (`circle`/`arrow`/`zoom`) tại một thời điểm.
 
+## 6a. Dừng hình để phân tích (`freezes`) — đặc trưng của video mẫu
+Ở khoảnh khắc quan trọng, **hình đứng lại** (đứng khung), người dẫn giải thích, các vòng tròn / mũi tên /
+zoom lần lượt hiện trên hình đứng yên, rồi video **chạy tiếp từ đúng chỗ đã dừng**.
+- Dừng khi: ngay **trước** cú va chạm (chỉ cho người xem thấy nguy hiểm sắp tới), lúc có chi tiết khó thấy
+  (dây câu, đèn đỏ, xe lấn làn), hoặc lúc cần chỉ rõ **ai sai**.
+- Mỗi câu chuyện từ 8 giây có **ít nhất 1 lần dừng**, thường 1–3 lần, mỗi lần 2–5 giây.
+- Khai báo trong câu chuyện: `"freezes": [{"at": 12.3, "dur": 4.0}]` (`at` = giây trong clip gốc).
+- Item hiện trong lần dừng thứ k ghi `"freeze": k`, và `t` của nó tính **bằng giây kể từ lúc dừng**
+  (0 → `dur`). Ví dụ trong 4 giây dừng: `narration` [0.2, 3.8] giải thích, `circle` [0.3, 2.0],
+  rồi `arrow` [2.0, 3.8], có thể thêm `meme` hoặc `aside`.
+- Mỗi lần dừng **bắt buộc** có ≥ 1 `circle`/`arrow`/`zoom` và 1 `narration` giải thích.
+- Tọa độ lấy trên ảnh lưới **đúng giây `at`**. Tiếng gốc tự tắt lúc dừng; lời đọc nói trong lúc đó.
+- Lời dẫn thường (không có `freeze`) không được kéo qua điểm dừng: kết thúc câu trước `at`.
+
 ## 6b. Meme (`meme`)
 Sticker meme động tạo nhịp vui và cảm xúc, như video mẫu dùng icon phản ứng:
 - 1–3 meme mỗi câu chuyện, ở **khoảnh khắc phản ứng**: ngay sau cú sốc, lúc tài xế làm trò ngớ ngẩn, lúc bị phạt.

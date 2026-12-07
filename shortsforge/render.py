@@ -277,6 +277,18 @@ class Renderer:
                 img = self._chat(idx, it, shown, int(lay.vh * 0.62))
                 td.blend(box, img, W_OUT - MARGIN - img.shape[1], MARGIN)
 
+        if piece.freeze:
+            badge = self.cache.get("pause")
+            if badge is None:
+                badge = np.zeros((64, 64, 4), np.uint8)
+                cv2.rectangle(badge, (0, 0), (63, 63), (227, 20, 27, 230), -1)
+                cv2.rectangle(badge, (18, 14), (27, 49), (255, 255, 255, 255), -1)
+                cv2.rectangle(badge, (37, 14), (46, 49), (255, 255, 255, 255), -1)
+                self.cache["pause"] = badge
+            td.blend(box, badge, MARGIN, MARGIN)
+            flash = 1.0 - (t_out - piece.out0) / 0.15  # chớp trắng ngắn lúc dừng hình
+            if flash > 0:
+                box[:] = (box.astype(np.float32) * (1 - 0.6 * flash) + 255 * 0.6 * flash).astype(np.uint8)
         if piece.replay:
             badge = self.cache.get("replay")
             if badge is None:
@@ -355,7 +367,7 @@ class Renderer:
             src = p.seg["source"]
             if src not in has_audio:
                 has_audio[src] = probe(self.job.path / src)["has_audio"]
-            if p.replay or not has_audio[src]:
+            if p.replay or p.freeze or not has_audio[src]:
                 chunks.append(np.zeros((n, 2), np.float32))
                 continue
             wav = work / f"p{i:03d}.wav"
