@@ -139,3 +139,23 @@ def test_task_lists_memes_and_grid_frames(settings, clip, tmp_path):
 def test_missing_voice_id_rejected(clip, tmp_path):
     with pytest.raises(ValueError):
         create_job(tmp_path / "jobs", [clip], "vi", "khong_co", None)
+
+
+def test_rewind_segments_with_same_title_count_as_one_story():
+    from shortsforge.plan import check_plan
+
+    def seg(i, a, b):
+        return {"id": i, "source": "input/a.mp4", "start": a, "end": b, "mood": "drama", "emoji": "🚗",
+                "title_line1": "a", "title_line2": "b", "summary": ""}
+    s1, s2 = seg(1, 0, 6), seg(2, 3, 9)  # đoạn 2 tua lại từ giây 3
+    s2["freezes"] = [{"at": 4, "dur": 3}]
+    items = [{"seg": 1, "t": [0.5, 2], "type": "narration", "text": "các bạn thấy không"},
+             {"seg": 1, "t": [4, 5.5], "type": "meme", "sticker": "eyes"},
+             {"seg": 2, "freeze": 1, "t": [0, 2.5], "type": "narration", "text": "nhìn đây"},
+             {"seg": 2, "freeze": 1, "t": [0, 2.5], "type": "zoom", "box": [0.4, 0.4, 0.2, 0.2]},
+             {"seg": 2, "freeze": 1, "t": [0.5, 2.5], "type": "circle", "at": [0.5, 0.5]},
+             {"seg": 2, "freeze": 1, "t": [0.5, 2.5], "type": "circle", "at": [0.3, 0.5]},
+             {"seg": 2, "t": [6, 9], "type": "chat", "messages": [{"side": "left", "text": "ơ"}]}]
+    plan = {"lang": "vi", "duration_reason": "x", "segments": [s1, s2], "items": items,
+            "thumbnail": {"seg": 1, "t": 1}, "publish": {"title": "", "caption": "", "hashtags": []}}
+    assert check_plan(plan, {"input/a.mp4": 10}, 180) == []  # zoom + 2 vòng cùng lúc là hợp lệ

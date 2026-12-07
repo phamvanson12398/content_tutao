@@ -199,7 +199,8 @@
               "arrow",
               "zoom",
               "meme",
-              "blur"
+              "blur",
+              "draw"
             ]
           },
           "text": {
@@ -318,6 +319,25 @@
             "type": "integer",
             "minimum": 1,
             "description": "Item hiện trong lần dừng hình thứ mấy của câu chuyện; khi đó t tính bằng giây kể từ lúc dừng"
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "#/$defs/pt"
+            },
+            "description": "draw: các điểm của đường vẽ minh hoạ (tỉ lệ 0–1 trên khung gốc), ví dụ vẽ lại sợi dây, đường xe chạy"
+          },
+          "color": {
+            "enum": [
+              "red",
+              "blue",
+              "yellow",
+              "orange",
+              "green",
+              "white"
+            ],
+            "description": "draw: màu đường vẽ"
           }
         },
         "additionalProperties": false

@@ -26,6 +26,28 @@ Với mỗi clip trong `input/`, xem hết clip (cả hình lẫn tiếng) và x
 Nếu clip nói tiếng khác với ngôn ngữ video, hãy hiểu nội dung rồi **viết lại tự nhiên** bằng ngôn
 ngữ video. Không dịch máy từng chữ.
 
+## 1b. Cách phân tích của video mẫu (làm theo đúng trình tự này)
+Đo trên video mẫu (câu chuyện dây câu, giây 11–51), người dẫn **dắt mắt người xem** qua 6 nhịp:
+
+| Nhịp | Hình | Lời dẫn (mẫu tiếng Hàn → ý) |
+|---|---|---|
+| 1. Hỏi người xem | **Dừng hình** đúng lúc sự cố sắp xảy ra, chưa khoanh gì | "여러분 혹시 보셨나요?" → *Các bạn có thấy gì không?* |
+| 2. Hé lộ hậu quả | Cho chạy tiếp 1–2 giây tới lúc có chuyện (xe dừng, va chạm) | (im lặng hoặc chữ tượng thanh) |
+| 3. Tua lại và chỉ ra | **Tua lại** vài giây, **dừng hình**, **khoanh đỏ** (có thể 2 vòng cùng lúc) vật khó thấy | "Ngay lúc xe định đi qua thì dây câu đã được quăng ra…" |
+| 4. Hậu quả và cân nhắc lỗi | Vẫn đứng hình hoặc chạy chậm | "Không biết nên cứ thế chạy qua và gây tai nạn" + "Cái này chắc chắn là khó thấy…" |
+| 5. Soi chi tiết | **Zoom** vào chi tiết + **khoanh nét đứt** ngay trong lúc zoom | "여기 보시면 … 보이시죠" → *Các bạn nhìn đây, thấy … đúng không?* |
+| 6. Minh hoạ | **Vẽ đường màu** (`draw`) lên hình để dựng lại vật vô hình / đường đi | "그러니까 … 이런 모양으로…" → *Tức là … theo kiểu thế này* |
+
+Sau đó mới tới phần đối thoại (thoại cảm xúc, bong bóng, ô chat) và kết luận / bài học.
+Ở câu chuyện hành động (xe tạt đầu): **mũi tên** chỉ xe sai ngay khi nó bắt đầu lấn, **zoom + khoanh** chiếc xe
+đó, thêm **lời tưởng tượng** cạnh xe (`aside`: "Xe gì thế này?", cảnh sát: "Dừng lại~").
+
+Giọng phân tích: **nói chuyện trực tiếp với người xem** (các bạn, nhìn đây, thấy không), giải thích
+**nguyên nhân → hậu quả → ai sai, công bằng với cả hai bên**, không mỉa mai nạn nhân.
+
+**Tua lại** = thêm một segment mới cùng clip, bắt đầu lùi lại vài giây, **giữ nguyên tiêu đề** (code tính
+các segment liền nhau cùng tiêu đề là một câu chuyện).
+
 ## 2. Thời lượng
 
 - Nếu `TASK.md` ghi **thời lượng tối đa** thì không được vượt.
@@ -114,11 +136,15 @@ giống các kênh tổng hợp camera hành trình:
   khoanh vật nhỏ khó thấy (dây câu, đèn tín hiệu, biển báo, xe ở xa), hiện 1,5–3 giây. Vòng tự vẽ dần trong 0,3 giây.
 - **Mũi tên đỏ** (`arrow`, `from` → `to`): chỉ hướng xe tạt đầu, lấn làn, đường đi sai. Mũi tên tự kéo dài trong 0,3 giây.
 - **Zoom** (`zoom`, `box` = vùng chi tiết): phóng vùng đó lên khung video, chuyển vào và ra mượt 0,3 giây, dài 2–4 giây.
+- **Vẽ minh hoạ** (`draw`, `points` = các điểm, `color`): kẻ đường màu dày lên hình để dựng lại vật gần như
+  vô hình (dây câu, cần câu) hoặc đường xe đã chạy. Đường tự kéo dài trong 0,6 giây.
+- Được **kết hợp**: zoom rồi khoanh ngay trong lúc zoom; 2 vòng tròn cùng lúc cho 2 vật liên quan;
+  mũi tên + vòng tròn. Toạ độ vẫn ghi theo khung gốc, code tự đổi khi đang zoom.
 - Toạ độ đọc trên ảnh lưới `work/frames/...` **tại đúng giây đó**. Vật di chuyển thì chọn lúc nó đứng yên
   hoặc dùng vòng tròn lớn hơn.
 - **Phát lại chậm**: xem mục 3.
 - **Icon hình bóng** (ví dụ cảnh sát): dùng khi kể lại lời một người không có mặt. Icon phóng ra rồi thu về góc trái, chữ hiện từng chữ một.
-- Tối đa **một** hiệu ứng nhấn mạnh (`circle`/`arrow`/`zoom`) tại một thời điểm.
+- Không chồng hai lần `zoom`. Không bày quá 3 hình nhấn mạnh cùng lúc.
 
 ## 6a. Dừng hình để phân tích (`freezes`) — đặc trưng của video mẫu
 Ở khoảnh khắc quan trọng, **hình đứng lại** (đứng khung), người dẫn giải thích, các vòng tròn / mũi tên /

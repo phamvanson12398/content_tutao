@@ -20,6 +20,8 @@ $clip_list
 ## Các bước
 1. Đọc `STYLE.md` (luật phong cách) và `lang.yaml`.
 2. Xem hết từng clip, cả hình lẫn tiếng (`STYLE.md` mục 1). Xem ảnh lưới quanh các khoảnh khắc quan trọng.
+   Lên mạch phân tích theo **6 nhịp của video mẫu** (`STYLE.md` mục 1b): hỏi người xem → hé lộ → tua lại và
+   khoanh → hậu quả, ai sai → zoom soi chi tiết → vẽ minh hoạ.
 3. Quyết định câu chuyện, đoạn cắt, thứ tự, đoạn phát lại chậm (`STYLE.md` mục 2–3).
 4. Viết kế hoạch: tiêu đề, lời dẫn, **phân tích** (khoanh, mũi tên, zoom), **ô chat**, bong bóng thoại,
    chữ tượng thanh, **meme**, làm mờ (`STYLE.md` mục 5–8).
@@ -58,6 +60,7 @@ $meme_list
     {"seg": 1, "freeze": 1, "t": [2.0, 3.9], "type": "arrow", "from": [0.2, 0.8], "to": [0.55, 0.55]},
     {"seg": 1, "t": [12.0, 14.0], "type": "circle", "at": [0.62, 0.48], "r": 0.07},
     {"seg": 1, "t": [14.5, 16.5], "type": "arrow", "from": [0.2, 0.8], "to": [0.55, 0.55]},
+    {"seg": 1, "t": [16.5, 19.0], "type": "draw", "color": "red", "points": [[0.1, 0.3], [0.5, 0.25], [0.9, 0.2]]},
     {"seg": 1, "t": [17.0, 20.0], "type": "zoom", "box": [0.45, 0.35, 0.3, 0.3]},
     {"seg": 1, "t": [20.5, 22.0], "type": "sfx", "text": "RẦM!"},
     {"seg": 1, "t": [21.0, 24.0], "type": "meme", "sticker": "shock", "caption": "...", "place": [0.8, 0.25]},

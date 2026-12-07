@@ -4,10 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 REPLAY_SPEED = 0.6
-EMPHASIS = ("circle", "arrow", "zoom")
+EMPHASIS = ("circle", "arrow", "zoom", "draw")
 DIALOGUE = ("chat", "bubble", "speaker")
 TEXT_TYPES = ("narration", "shout", "bubble", "chat", "speaker", "aside", "sfx")
-VISUAL_IN_REPLAY = ("circle", "arrow", "zoom", "blur", "meme")  # lặp lại trong đoạn phát chậm
+VISUAL_IN_REPLAY = ("circle", "arrow", "zoom", "draw", "blur", "meme")  # lặp lại trong đoạn phát chậm
 TOL = 0.05
 
 
@@ -230,7 +230,7 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
         per_seg[sid][kind] = per_seg[sid].get(kind, 0) + 1
         need = {"narration": ["text"], "shout": ["text"], "aside": ["text", "at"], "sfx": ["text"],
                 "bubble": ["text", "at"], "speaker": ["name", "text"], "chat": ["messages"],
-                "circle": ["at"], "arrow": ["from", "to"], "zoom": ["box"], "meme": ["sticker"], "blur": ["box"]}
+                "circle": ["at"], "arrow": ["from", "to"], "zoom": ["box"], "draw": ["points"], "meme": ["sticker"], "blur": ["box"]}
         miss = [k for k in need[kind] if not it.get(k)]
         if miss:
             problems.append(f"{label}: thiếu {', '.join('`' + m + '`' for m in miss)}.")
@@ -254,35 +254,53 @@ def check_plan(plan: dict, clip_durations: dict[str, float], max_sec: float) -> 
                                     f"phát lại ở {_num(x)}s. Kết thúc câu trước {_num(x)}s, hoặc đặt câu vào trong "
                                     "đoạn dừng hình (`freeze`).")
 
-    for sid, counts in per_seg.items():
+    # Các segment liền nhau cùng tiêu đề là MỘT câu chuyện (ví dụ tua lại để phân tích): tính chung mức tối thiểu
+    stories: list[list[int]] = []
+    prev_key = None
+    for seg in plan["segments"]:
+        key = (seg["title_line1"], seg["title_line2"])
+        if stories and key == prev_key:
+            stories[-1].append(seg["id"])
+        else:
+            stories.append([seg["id"]])
+        prev_key = key
+    for ids in stories:
+        ids = [x for x in ids if x in per_seg]
+        if not ids:
+            continue
+        name = f"Câu chuyện {ids[0]}" if len(ids) == 1 else f"Câu chuyện (segment {', '.join(map(str, ids))})"
+        counts: dict[str, int] = {}
+        for x in ids:
+            for k, v in per_seg[x].items():
+                counts[k] = counts.get(k, 0) + v
+        length = sum(segs[x]["end"] - segs[x]["start"] for x in ids)
         if not counts.get("narration"):
-            problems.append(f"Câu chuyện {sid}: chưa có dòng `narration` (lời dẫn) nào.")
+            problems.append(f"{name}: chưa có dòng `narration` (lời dẫn) nào.")
         if not any(counts.get(k) for k in EMPHASIS):
-            problems.append(f"Câu chuyện {sid}: chưa có phân tích nào. Thêm ít nhất một `circle`, `arrow` hoặc "
-                            "`zoom` vào chi tiết quan trọng (STYLE.md mục 6).")
+            problems.append(f"{name}: chưa có phân tích nào. Thêm ít nhất một `circle`, `arrow`, `zoom` hoặc "
+                            "`draw` vào chi tiết quan trọng (STYLE.md mục 6).")
         if not counts.get("meme"):
-            problems.append(f"Câu chuyện {sid}: chưa có `meme`. Thêm ít nhất một meme phản ứng hợp cảm xúc "
-                            "(STYLE.md mục 6b).")
-        seg = segs[sid]
-        if seg["end"] - seg["start"] >= 12 and not any(counts.get(k) for k in DIALOGUE):
-            problems.append(f"Câu chuyện {sid}: chưa có ô chat. Thêm ít nhất một `chat` (hoặc `bubble`) thể hiện "
+            problems.append(f"{name}: chưa có `meme`. Thêm ít nhất một meme phản ứng hợp cảm xúc (STYLE.md mục 6b).")
+        if length >= 12 and not any(counts.get(k) for k in DIALOGUE):
+            problems.append(f"{name}: chưa có ô chat. Thêm ít nhất một `chat` (hoặc `bubble`) thể hiện "
                             "lời hay suy nghĩ của người trong clip (STYLE.md mục 5.3).")
-        freezes = seg.get("freezes") or []
-        if seg["end"] - seg["start"] >= 8 and not freezes:
-            problems.append(f"Câu chuyện {sid}: chưa dừng hình để phân tích. Thêm `freezes` (dừng hình 2–5 giây ở "
+        if length >= 8 and not any(segs[x].get("freezes") for x in ids):
+            problems.append(f"{name}: chưa dừng hình để phân tích. Thêm `freezes` (dừng hình 2–5 giây ở "
                             "khoảnh khắc quan trọng) và các item `freeze` khoanh / chỉ / giải thích trên hình đứng yên "
                             "(STYLE.md mục 6a).")
-        for k in range(1, len(freezes) + 1):
+    for sid, seg in segs.items():
+        for k in range(1, len(seg.get("freezes") or []) + 1):
             got = frozen.get((sid, k), [])
             if not any(x in EMPHASIS for x in got):
-                problems.append(f"Câu chuyện {sid}: dừng hình số {k} chưa có phân tích. Thêm item `circle`, `arrow` "
-                                f"hoặc `zoom` có `\"freeze\": {k}`.")
+                problems.append(f"Câu chuyện {sid}: dừng hình số {k} chưa có phân tích. Thêm item `circle`, `arrow`, "
+                                f"`zoom` hoặc `draw` có `\"freeze\": {k}`.")
             if "narration" not in got:
                 problems.append(f"Câu chuyện {sid}: dừng hình số {k} chưa có lời giải thích. Thêm `narration` có "
                                 f"`\"freeze\": {k}`.")
-        spans = sorted(emphasis[sid])
-        for (f1, a1, b1, k1), (f2, a2, b2, k2) in zip(spans, spans[1:]):
+        # vòng tròn / mũi tên được hiện cùng lúc và trong lúc zoom (như video mẫu); chỉ không chồng hai lần zoom
+        zooms = sorted((f, a, b) for f, a, b, k in emphasis[sid] if k == "zoom")
+        for (f1, a1, b1), (f2, a2, b2) in zip(zooms, zooms[1:]):
             if f1 == f2 and a2 < b1 - TOL:
-                problems.append(f"Câu chuyện {sid}: `{k1}` [{_num(a1)}, {_num(b1)}] và `{k2}` [{_num(a2)}, {_num(b2)}] "
-                                "chồng nhau. Mỗi lúc chỉ một hiệu ứng nhấn mạnh.")
+                problems.append(f"Câu chuyện {sid}: hai `zoom` [{_num(a1)}, {_num(b1)}] và [{_num(a2)}, {_num(b2)}] "
+                                "chồng nhau.")
     return problems
