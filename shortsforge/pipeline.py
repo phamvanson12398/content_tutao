@@ -135,7 +135,8 @@ def create_job(clips: list[Path], lang_code: str, voice: str, max_sec: int | Non
     (path / "TASK.md").write_text(_template(
         "TASK.md", job_id=job.id, lang_code=lang.code, lang_name=lang.agy_name, clip_list="\n".join(clip_lines),
         duration_rule=(f"tối đa **{max_sec} giây**" if max_sec else
-                       f"**tự quyết** theo nội dung: giữ trọn mạch chuyện, cắt đoạn chết (tối đa {limit} giây)"),
+                       f"**tự quyết** theo nội dung: giữ trọn mạch chuyện, cắt đoạn chết, phân tích kỹ nên video thường **dài hơn "
+                       f"clip gốc** (tối đa {limit} giây)"),
         voice_rule=("**Bạn tự chọn**: ghi `voice` (mô tả giọng) và `voice_reason` theo STYLE.md mục 8."
                     if voice == AUTO else f"Đã chọn sẵn ({voice}), không ghi `voice`."),
         max_rate=lang.max_rate, unit_label=lang.unit_label, sub_max_chars=lang.sub_max_chars,

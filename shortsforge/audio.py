@@ -91,6 +91,8 @@ def build_audio(shots: list[Shot], clips_dir: Path, voice_wavs: dict[int, Path],
     for sh in shots:
         if sh.hold or sh.speed < 0.999:
             continue  # dừng hình / chiếu chậm: tắt tiếng gốc như video mẫu
+        if sh.story.get("source_audio") == "mute":
+            continue  # clip có giọng / nhạc của kênh khác: bỏ hẳn tiếng gốc
         if sh.source not in cache:
             path = clips_dir / sh.source
             cache[sh.source] = decode(path) if probe(path)["has_audio"] else None

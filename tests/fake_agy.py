@@ -14,6 +14,7 @@ def good_plan(lang: str) -> dict:
         "stories": [{
             "source": "input/01_clip.mp4", "emoji": "🚗", "title1": "Khoảnh khắc khó tin", "title2": "ngay trước mắt",
             "summary": "Dây câu quăng ngang đường, tài xế không thấy.",
+            "cover": [[0.1, 0.86, 0.8, 0.1]], "source_audio": "keep",
             "shots": [
                 {"play": [0.0, 3.0], "items": [
                     {"type": "narration", "t": [0.1, 2.8], "text": "Tài xế này đang chạy vào con đường ven sông"},

@@ -9,6 +9,7 @@ cảnh hold: `t` tính từ lúc dừng hình.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -203,6 +204,9 @@ def check_plan(plan: dict, clips: dict[str, float], lang, max_sec: float | None,
                          "hoặc \"none\").")
             elif pick != "none" and pick not in music:
                 p.append(f"Câu chuyện {si}: không có bài nhạc `{pick}`. Chọn trong danh sách nhạc ở TASK.md.")
+        for b in story.get("cover") or []:
+            if b[2] < 0.01 or b[3] < 0.01 or b[0] + b[2] > 1.001 or b[1] + b[3] > 1.001:
+                p.append(f"Câu chuyện {si}: `cover` {b} phải nằm trong khung (x+rộng ≤ 1, y+cao ≤ 1).")
         for k, sh in enumerate(story["shots"], 1):
             where = f"Câu chuyện {si}, cảnh {k}"
             if ("play" in sh) == ("hold" in sh):
@@ -293,6 +297,29 @@ def check_plan(plan: dict, clips: dict[str, float], lang, max_sec: float | None,
             got = {it["type"] for it in sh["items"]}
             if "hold" in sh and "narration" not in got and "talk" not in got:
                 p.append(f"Câu chuyện {si}, cảnh {k} (dừng hình): chưa có lời dẫn giải thích.")
+        # phân tích dày: video mới phải dài hơn clip gốc nhờ các đoạn dừng hình / chiếu chậm / lời dẫn
+        if length >= 8:
+            hold_time = sum(float(sh.get("dur", 0)) for sh in holds)
+            need_holds = max(1, math.ceil(length / 12))
+            if len(holds) < need_holds:
+                p.append(f"{name}: đoạn phát {_n(length)} giây mới có {len(holds)} lần dừng hình; cần ít nhất "
+                         f"{need_holds} (khoảng 10–12 giây một lần). Dừng ở mỗi khoảnh khắc đáng nói: hỏi người xem, "
+                         "chỉ lỗi, chỉ chi tiết khó thấy, giải thích luật (STYLE.md mục 3–4).")
+            if hold_time < 0.35 * length:
+                p.append(f"{name}: tổng thời gian dừng hình {_n(hold_time)} giây, cần ít nhất {_n(0.35 * length)} giây "
+                         f"(35% đoạn phát {_n(length)} giây). Phân tích kỹ hơn: dừng lâu hơn, giải thích rõ hơn.")
+        if length >= 10 and not any("play" in sh and float(sh.get("speed", 1)) < 0.999 for sh in story["shots"]):
+            p.append(f"{name}: chưa có cảnh chiếu chậm (`speed` 0.4–0.7) tua lại khoảnh khắc chính.")
+        out_len = sum((float(sh["dur"]) if "hold" in sh else (sh["play"][1] - sh["play"][0]) / float(sh.get("speed", 1)))
+                      for sh in story["shots"] if "hold" in sh or sh["play"][1] > sh["play"][0])
+        spoken = 0.0
+        for sh in story["shots"]:
+            div = 1.0 if "hold" in sh else float(sh.get("speed", 1))
+            spoken += sum((it["t"][1] - it["t"][0]) / div for it in sh["items"]
+                          if (it["type"] == "narration" and it.get("voice", True)) or it["type"] == "talk")
+        if out_len >= 8 and spoken < 0.55 * out_len:
+            p.append(f"{name}: lời dẫn + hội thoại chỉ phủ {_n(spoken)} / {_n(out_len)} giây. Cần ít nhất 55%: kể "
+                     "và phân tích liên tục như video mẫu (ai làm gì, vì sao nguy hiểm, ai sai, nên làm gì).")
         if length >= 12 and "talk" not in kinds:
             p.append(f"{name}: chưa có cảnh hội thoại (`talk`). Dựng lại lời người trong clip (bong bóng chỉ vào "
                      "người nói, hình bóng cho người không có trong hình), STYLE.md mục 5.")

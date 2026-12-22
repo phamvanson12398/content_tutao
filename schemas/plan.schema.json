@@ -233,7 +233,9 @@
         "title1",
         "title2",
         "summary",
-        "shots"
+        "shots",
+        "cover",
+        "source_audio"
       ],
       "additionalProperties": false,
       "properties": {
@@ -255,6 +257,20 @@
         "summary": {
           "type": "string",
           "description": "Tóm tắt tình huống và ai sai (tiếng Việt)"
+        },
+        "cover": {
+          "type": "array",
+          "description": "Vùng có chữ sẵn trong clip gốc (phụ đề, tiêu đề, logo, tên kênh, watermark, giờ/tốc độ camera): làm mờ suốt câu chuyện. [] nếu không có chữ.",
+          "items": {
+            "$ref": "#/$defs/box"
+          }
+        },
+        "source_audio": {
+          "enum": [
+            "keep",
+            "mute"
+          ],
+          "description": "mute nếu clip có giọng đọc / nhạc của kênh khác; keep nếu chỉ có tiếng thật (xe, người trong clip)."
         },
         "music": {
           "type": "string",

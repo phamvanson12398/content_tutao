@@ -10,6 +10,9 @@ phong cách video tổng hợp giao thông mẫu (kênh Hàn):
 - **Cảnh hội thoại:** nền mờ, bong bóng đen chỉ vào người đang nói, **hình bóng người** (cảnh sát, đàn ông,
   phụ nữ) cho người không có trong hình, như cảnh gọi cảnh sát trong video mẫu.
 - Meme, chữ tượng thanh, làm mờ mặt người và biển số.
+- **Thành video mới:** làm mờ mọi chữ có sẵn trong clip gốc (phụ đề, logo, watermark, giờ camera), tắt giọng /
+  nhạc của kênh khác, phân tích dày (dừng hình mỗi 10–12 giây, tua chậm, lời dẫn gần như liên tục) nên video
+  làm ra thường dài hơn clip gốc.
 - **Nhạc nền** hợp không khí từng câu chuyện, để nhỏ dưới lời đọc.
 
 ## Cách hoạt động

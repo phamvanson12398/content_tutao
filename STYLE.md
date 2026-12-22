@@ -114,3 +114,14 @@ Kênh giao thông phân tích thường hợp `male, middle-aged, low pitch` (ch
 Mỗi câu chuyện chọn một bài (`music`) trong thư viện nhạc của kênh, hợp không khí: căng thẳng / hồi hộp cho va chạm,
 cãi nhau; tò mò cho tình huống khó hiểu; vui nhộn cho chuyện hài; nhẹ nhàng cho chuyện tử tế. Nhạc chỉ làm nền,
 code tự để nhỏ và hạ thêm khi có lời đọc. Câu chuyện liền nhau cùng không khí thì giữ cùng bài.
+
+## 11. Biến thành video mới, phân tích nhiều hơn
+Video làm ra phải là **video mới**, không phải clip gốc chèn thêm chữ:
+- **Dài hơn clip gốc** nhờ phân tích: cứ 10–12 giây phát thì dừng hình ít nhất một lần, mỗi lần 2–6 giây; tua lại
+  và chiếu chậm khoảnh khắc chính; zoom soi chi tiết. Clip gốc 65 giây thường ra video 90–120 giây.
+- **Lời dẫn gần như liên tục:** kể ai làm gì, chỉ chi tiết khó thấy, vì sao nguy hiểm, ai sai và sai luật gì, nên làm
+  gì để tránh. Chỉ im khi người trong clip nói (dựng thành `talk`) hoặc để tiếng va chạm vang lên.
+- Đoạn chết (xe chạy không có gì xảy ra) thì cắt bớt, nhưng đổi lại phân tích kỹ những khoảnh khắc đáng nói.
+- **Làm mờ mọi chữ có sẵn trong clip gốc** (`cover`): phụ đề, tiêu đề, tên kênh, logo, watermark, giờ / tốc độ
+  camera. Chữ trên hình chỉ còn chữ của ta.
+- Clip gốc có giọng dẫn / nhạc của kênh khác thì `source_audio: "mute"`, chỉ còn giọng ta, nhạc ta.

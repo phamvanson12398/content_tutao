@@ -188,6 +188,11 @@ class Renderer:
         local = shot.local(t_out)
         active = [it for it in shot.items if it["t"][0] - 1e-6 <= local < it["t"][1]]
 
+        boxes = []
+        # chữ có sẵn trong clip gốc (phụ đề, logo, watermark...): mờ suốt câu chuyện, kể cả lúc dừng hình
+        for b in shot.story.get("cover") or []:
+            pad = 0.015  # nới ra một chút để không sót mép chữ
+            boxes.append(([b[0] - pad, b[1] - pad, b[2] + 2 * pad, b[3] + 2 * pad], 20, 10))
         # làm mờ mặt người / biển số
         for it in active:
             if it["type"] != "blur":
@@ -196,13 +201,16 @@ class Renderer:
             if it.get("box_end"):
                 k = (local - it["t"][0]) / max(it["t"][1] - it["t"][0], 1e-3)
                 b = [x + (y - x) * k for x, y in zip(it["box"], it["box_end"])]
-            x, y = int(b[0] * lay.W), int(b[1] * lay.H)
+            boxes.append((b, 12, 6))
+        for b, block, sigma in boxes:
+            x, y = max(0, int(b[0] * lay.W)), max(0, int(b[1] * lay.H))
             w, h = max(2, int(b[2] * lay.W)), max(2, int(b[3] * lay.H))
             roi = src[y:y + h, x:x + w]
             if roi.size:
                 src = src.copy() if src is self.readers[shot.source].frame else src
-                small = cv2.resize(roi, (max(1, roi.shape[1] // 12), max(1, roi.shape[0] // 12)))
-                src[y:y + h, x:x + w] = cv2.GaussianBlur(cv2.resize(small, (roi.shape[1], roi.shape[0])), (0, 0), 6)
+                small = cv2.resize(roi, (max(1, roi.shape[1] // block), max(1, roi.shape[0] // block)),
+                                   interpolation=cv2.INTER_AREA)
+                src[y:y + h, x:x + w] = cv2.GaussianBlur(cv2.resize(small, (roi.shape[1], roi.shape[0])), (0, 0), sigma)
 
         # vùng xem: khuôn gốc, chuyển mượt sang vùng zoom
         vx, vy, vw, vh = lay.base

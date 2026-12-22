@@ -91,3 +91,35 @@ def test_music_must_come_from_library():
     assert "không có bài nhạc `rock`" in " ".join(check_plan(plan, CLIPS, VI, 180, music={"vui"}))
     plan["stories"][0]["music"] = "none"
     assert check_plan(plan, CLIPS, VI, 180, music={"vui"}) == []
+
+
+def test_task_example_follows_the_rules():
+    import json
+    import re
+    from shortsforge.config import TEMPLATE_DIR
+    text = (TEMPLATE_DIR / "TASK.md").read_text(encoding="utf-8").replace("$lang_code", "vi")
+    plan = json.loads(re.search(r"```json\n(.*?)```", text, re.S).group(1))
+    assert schema_problems(plan) == []
+    assert check_plan(plan, {"input/01_clip.mp4": 40.0}, VI, 180, need_voice=True) == []
+
+
+def test_analysis_must_be_dense():
+    plan = fake.good_plan("vi")
+    shots = plan["stories"][0]["shots"]
+    shots[1]["dur"] = 1.5
+    shots[1]["items"][0]["t"] = [0.1, 1.4]
+    shots[4]["dur"] = 1.5
+    for it in shots[4]["items"]:
+        it["t"] = [min(it["t"][0], 0.2), 1.4]
+    shots[4]["items"][0]["text"] = "Dây câu"
+    shots[3]["speed"] = 1.0
+    shots[5]["items"] = [it for it in shots[5]["items"] if it["type"] != "talk"]
+    shots.append({"play": [0.0, 3.0], "items": []})  # đoạn phát 12,5 giây
+    probs = " ".join(check(plan))
+    assert "tổng thời gian dừng hình" in probs and "chiếu chậm" in probs and "chỉ phủ" in probs
+
+
+def test_cover_box_must_be_inside_frame():
+    plan = fake.good_plan("vi")
+    plan["stories"][0]["cover"] = [[0.5, 0.9, 0.6, 0.2]]
+    assert "`cover`" in " ".join(check(plan))
