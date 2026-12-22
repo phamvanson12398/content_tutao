@@ -99,3 +99,19 @@ def test_revise_from_feedback(clip, settings, monkeypatch):
         revise(job.path, "Bỏ hết dừng hình", settings)
     assert job.plan_file.read_text(encoding="utf-8") == before
     assert "Lần 1" in (job.path / "REVISE.md").read_text(encoding="utf-8")  # góp ý cũ gửi kèm
+
+
+def test_history_keeps_every_version(clip, settings):
+    from pathlib import Path
+    from shortsforge.history import list_jobs, versions
+    job = run([clip], "vi", "auto", None, settings)["job"]
+    revise(job.path, "Câu đầu tự nhiên hơn", settings)
+    rerender(job.path, settings)
+    vs = versions(job.path)
+    assert [(v["n"], v["kind"], v["feedback"]) for v in vs] == [
+        (1, "new", ""), (2, "feedback", "Câu đầu tự nhiên hơn"), (3, "manual", "")]
+    assert all(Path(v["video"]).exists() for v in vs)
+    assert (job.path / "history" / "01" / "plan.json").read_text(encoding="utf-8") != \
+        (job.path / "history" / "02" / "plan.json").read_text(encoding="utf-8")
+    rows = list_jobs(Path(settings["jobs_dir"]))
+    assert rows[0]["id"] == job.id and rows[0]["versions"] == 3 and rows[0]["title"] == "Dây câu ngang đường"

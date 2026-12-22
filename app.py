@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import html
 import inspect
+import json
 import os
 import queue
+import shutil
 import threading
 import time
 import traceback
@@ -14,6 +16,7 @@ from pathlib import Path
 import gradio as gr
 
 from shortsforge.config import ROOT, load_settings
+from shortsforge.history import KINDS, list_jobs, versions
 from shortsforge.lang import list_langs, load_lang
 from shortsforge.pipeline import AUTO, STEPS, rerender, revise, run
 
@@ -148,6 +151,79 @@ def on_revise(job_path, feedback):
                 log, str(res["ok"]["video"]), files_of(job_path), ""
 
 
+# ---------------------------------------------------------------- lịch sử
+def jobs_dir() -> Path:
+    d = Path(SETTINGS["jobs_dir"])
+    return d if d.is_absolute() else ROOT / d
+
+
+def job_choices(selected: str | None = None):
+    rows = list_jobs(jobs_dir())
+    choices = [(f"{r['created']} · {r['title'] or ', '.join(r['clips'])[:50]} · {r['versions']} bản · {r['status']}",
+                r["path"]) for r in rows]
+    value = selected if selected in [c[1] for c in choices] else (choices[0][1] if choices else None)
+    return gr.update(choices=choices, value=value)
+
+
+def version_choices(job_path: str | None):
+    vs = versions(Path(job_path)) if job_path else []
+    choices = [(f"Bản {v['n']} · {KINDS.get(v['kind'], v['kind'])} · {v['time']} · {v['duration']:.0f} giây",
+                v["n"]) for v in reversed(vs)]
+    return gr.update(choices=choices, value=choices[0][1] if choices else None)
+
+
+def show_version(job_path: str | None, n):
+    if not job_path:
+        return None, "Chưa có video nào.", []
+    p = Path(job_path)
+    vs = versions(p)
+    try:
+        cfg = json.loads((p / "job.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cfg = {}
+    lines = [f"**Job:** `{p}`",
+             f"**Clip:** {', '.join(cfg.get('clips', [])) or '—'} · **Ngôn ngữ:** {cfg.get('lang', '')} · "
+             f"**Giọng:** {cfg.get('voice', '')}"]
+    if not vs:
+        lines.append("\nVideo này chưa dựng xong (có thể bị lỗi). Xem `logs/job.log` trong thư mục job.")
+        return None, "\n\n".join(lines), []
+    lines.append("\n**Các phiên bản:**")
+    for v in vs:
+        mark = " ◀ đang xem" if v["n"] == n else ""
+        what = f": {v['feedback']}" if v.get("feedback") else ""
+        lines.append(f"- Bản {v['n']} ({v['time']}, {v['duration']:.0f} giây) · "
+                     f"{KINDS.get(v['kind'], v['kind'])}{html.escape(what)}{mark}")
+    cur = next((v for v in vs if v["n"] == n), vs[-1])
+    d = p / "history" / f"{cur['n']:02d}"
+    pub = d / "publish.txt"
+    if pub.exists():
+        lines.append("\n**Tiêu đề / mô tả đăng:**\n```\n" + pub.read_text(encoding="utf-8").strip() + "\n```")
+    files = [str(f) for f in (d / "video.mp4", d / "thumbnail.jpg", d / "publish.txt", d / "plan.json") if f.exists()]
+    video = str(d / "video.mp4") if (d / "video.mp4").exists() else None
+    return video, "\n\n".join(lines[:2]) + "\n" + "\n".join(lines[2:]), files
+
+
+def restore_version(job_path: str | None, n):
+    """Quay lại bản cũ: lấy plan.json và video của bản đó làm bản hiện tại để góp ý tiếp từ đó."""
+    if not job_path or not n:
+        raise gr.Error("Chọn video và phiên bản trước.")
+    d = Path(job_path) / "history" / f"{int(n):02d}"
+    shutil.copy(d / "plan.json", Path(job_path) / "plan.json")
+    (Path(job_path) / "out").mkdir(exist_ok=True)
+    if (d / "video.mp4").exists():
+        shutil.copy(d / "video.mp4", Path(job_path) / "out" / "final.mp4")
+    gr.Info(f"Đã lấy bản {n} làm bản hiện tại. Góp ý tiếp sẽ sửa từ bản này.")
+    return open_in_editor(job_path)
+
+
+def open_in_editor(job_path: str | None):
+    if not job_path:
+        raise gr.Error("Chọn một video trước.")
+    final = Path(job_path) / "out" / "final.mp4"
+    return (gr.update(selected="make"), job_path, str(final) if final.exists() else None, files_of(job_path),
+            status("ok", "Đã mở video từ lịch sử. Gõ góp ý rồi bấm Sửa tiếp theo góp ý."))
+
+
 def build_ui() -> gr.Blocks:
     first = "vi" if "vi" in LANGS else next(iter(LANGS))
     copy_kw = {"buttons": ["copy"]} if "buttons" in inspect.signature(gr.Textbox.__init__).parameters \
@@ -155,8 +231,10 @@ def build_ui() -> gr.Blocks:
     with gr.Blocks(title="ShortsForge") as ui:
         gr.Markdown("# ShortsForge\nVideo giao thông có phân tích: agy xem clip và viết kế hoạch, "
                     "OmniVoice lồng giọng, ShortsForge tự dựng.")
-        with gr.Row():
-            with gr.Column(scale=1):
+        with gr.Tabs() as tabs:
+          with gr.Tab("Làm video", id="make"):
+            with gr.Row():
+              with gr.Column(scale=1):
                 files = gr.File(label="Clip nguồn (nhiều clip thì dựng từng clip rồi nối theo thứ tự trong ô này)", file_count="multiple",
                                 file_types=["video"])
                 lang = gr.Dropdown([(l.name, l.code) for l in LANGS.values()], value=first, label="Ngôn ngữ video")
@@ -166,7 +244,7 @@ def build_ui() -> gr.Blocks:
                 go = gr.Button("Tạo video", variant="primary", size="lg")
                 state = gr.HTML(status("idle", ""))
                 log = gr.Textbox(label="Nhật ký", lines=14, max_lines=14, autoscroll=True, **copy_kw)
-            with gr.Column(scale=1):
+              with gr.Column(scale=1):
                 video = gr.Video(label="Kết quả", height=640)
                 out_files = gr.File(label="Tải về", file_count="multiple")
                 notes = gr.Markdown()
@@ -180,11 +258,33 @@ def build_ui() -> gr.Blocks:
                                 "Dựng lại. Không gọi lại agy; câu đọc không đổi thì không đọc lại.")
                     job_path = gr.Textbox(label="Thư mục job")
                     again = gr.Button("Dựng lại từ plan.json")
+          with gr.Tab("Lịch sử", id="history") as tab_hist:
+            gr.Markdown("Mọi video đã làm, mỗi lần tạo / góp ý / sửa tay là một **phiên bản** riêng, xem lại được.")
+            with gr.Row():
+              with gr.Column(scale=1):
+                with gr.Row():
+                    pick_job = gr.Dropdown(label="Video đã làm (mới nhất trước)", scale=4)
+                    refresh = gr.Button("Làm mới", scale=1)
+                pick_ver = gr.Dropdown(label="Phiên bản")
+                h_info = gr.Markdown()
+                with gr.Row():
+                    open_btn = gr.Button("Mở để góp ý tiếp", variant="primary")
+                    restore_btn = gr.Button("Quay lại bản này")
+              with gr.Column(scale=1):
+                h_video = gr.Video(label="Xem lại", height=640)
+                h_files = gr.File(label="Tải về bản này", file_count="multiple")
         lang.change(voice_choices, lang, voice)
         ui.load(voice_choices, lang, voice)
         go.click(on_run, [files, lang, voice, duration], [state, log, video, out_files, notes, job_path])
         again.click(on_rerender, [job_path], [state, log, video, out_files])
         fix.click(on_revise, [job_path, feedback], [state, log, video, out_files, feedback])
+
+        tab_hist.select(job_choices, pick_job, pick_job)
+        refresh.click(job_choices, pick_job, pick_job)
+        pick_job.change(version_choices, pick_job, pick_ver)
+        pick_ver.change(show_version, [pick_job, pick_ver], [h_video, h_info, h_files])
+        open_btn.click(open_in_editor, pick_job, [tabs, job_path, video, out_files, state])
+        restore_btn.click(restore_version, [pick_job, pick_ver], [tabs, job_path, video, out_files, state])
     return ui
 
 

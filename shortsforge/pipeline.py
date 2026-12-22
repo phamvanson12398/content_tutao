@@ -23,6 +23,7 @@ from .asr import transcribe_clips
 from .config import FONT_DIR, SCHEMA_DIR, STYLE_FILE, TEMPLATE_DIR
 from .fonts import download_fonts, font_ok
 from .frames import grid_frames
+from .history import record
 from .lang import Lang, load_lang
 from .media import MediaError, probe, require_ffmpeg
 from .music import catalog_markdown as music_list, library as music_library
@@ -203,8 +204,8 @@ def plan_job(job: Job, settings: dict, progress: Progress) -> dict:
     return plan
 
 
-def produce(job: Job, plan: dict, settings: dict, progress: Progress) -> dict:
-    """Lồng giọng và dựng video từ plan.json đã đúng."""
+def produce(job: Job, plan: dict, settings: dict, progress: Progress, kind: str = "new", feedback: str = "") -> dict:
+    """Lồng giọng và dựng video từ plan.json đã đúng, rồi lưu thành một phiên bản trong lịch sử."""
     from .audio import build_audio
     lang = job.lang
     shots = timeline(plan)
@@ -230,7 +231,8 @@ def produce(job: Job, plan: dict, settings: dict, progress: Progress) -> dict:
     (job.path / "out" / "publish.txt").write_text(
         f"{pub['title']}\n\n{pub['caption']}\n\n{' '.join(pub['hashtags'])}\n", encoding="utf-8")
     total = shots[-1].out1
-    job.log(f"Xong: {job.final} ({total:.1f} giây)")
+    entry = record(job.path, kind, feedback, total, pub["title"])
+    job.log(f"Xong: {job.final} ({total:.1f} giây), lưu phiên bản {entry['n']} vào lịch sử")
     progress(5, f"Xong, video dài {total:.0f} giây")
     return {"job": job, "video": job.final, "duration": total, "plan": plan}
 
@@ -262,7 +264,7 @@ def rerender(job_path: Path, settings: dict, progress: Progress = lambda s, m: N
                               set(music_library()))
     if problems:
         raise PipelineError("plan.json còn lỗi:\n" + _bullets(problems))
-    return produce(job, plan, settings, progress)
+    return produce(job, plan, settings, progress, kind="manual")
 
 
 def revise(job_path: Path, feedback: str, settings: dict, progress: Progress = lambda s, m: None) -> dict:
@@ -293,4 +295,4 @@ def revise(job_path: Path, feedback: str, settings: dict, progress: Progress = l
     except PipelineError:
         shutil.copy(backup, job.plan_file)
         raise
-    return produce(job, plan, settings, progress)
+    return produce(job, plan, settings, progress, kind="feedback", feedback=feedback)

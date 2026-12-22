@@ -72,6 +72,12 @@ Góp ý bao nhiêu lần cũng được: các góp ý trước được gửi k�
 giữ ở `plan.v1.json`, `plan.v2.json`…; agy sửa hỏng thì tool tự trả lại bản trước. Dòng lệnh:
 `python cli.py revise jobs/<job> "góp ý"`.
 
+**Lịch sử:** tab **Lịch sử** liệt kê mọi video đã làm (mới nhất trước). Mỗi lần tạo mới, góp ý hay sửa tay là
+một **phiên bản** riêng, lưu ở `jobs/<job>/history/01, 02, …` (video, `plan.json`, ảnh bìa, tiêu đề đăng) cùng nội
+dung góp ý, nên xem lại và tải về được bất cứ lúc nào. Bấm **Mở để góp ý tiếp** để sửa tiếp video đó, hoặc
+**Quay lại bản này** nếu bản cũ đẹp hơn: góp ý sau sẽ sửa từ bản đó. Muốn dọn bớt ổ đĩa thì xoá thư mục job
+không cần trong `jobs/`.
+
 **Sửa tay:** mở `jobs/<job>/plan.json`, sửa chữ, mốc giây hoặc toạ độ, lưu lại, rồi bấm **Dựng lại từ
 plan.json** trong giao diện (hoặc `python cli.py rerender jobs/<job>`). Không gọi lại agy; câu đọc không đổi
 thì không đọc lại. Xem nhanh một khung: `python cli.py still jobs/<job> 12.5`.
