@@ -129,7 +129,7 @@ if errorlevel 1 echo [!] Thieu mot so font. Chay lai file nay khi co mang.
 
 rem ---------------------------------------------------------- 7. Mo giao dien
 echo [7/7] Mo giao dien tai http://127.0.0.1:7860
-echo       Lan dau: vao tab "Tao giong doc" de tao giong truoc khi lam video.
+echo       Lan dau lam video se tai them model giong doc (vai GB), cho mot chut.
 echo       Dong cua so nay de tat ShortsForge.
 echo.
 "%VPY%" app.py

@@ -23,16 +23,15 @@ def test_download_uses_mirror_and_reports_failure(tmp_path, monkeypatch):
     assert fonts_mod.download_fonts(["BeVietnamPro-Bold.ttf"], log=logs.append) == ["BeVietnamPro-Bold.ttf"]
 
 
-def test_create_job_downloads_missing_font(tmp_path, monkeypatch, clip):
-    from shortsforge import jobs
+def test_create_job_downloads_missing_font(tmp_path, monkeypatch, clip, settings):
+    from shortsforge import pipeline
 
     fdir = tmp_path / "fonts"
     monkeypatch.setattr(fonts_mod, "FONT_DIR", fdir)
-    monkeypatch.setattr(jobs, "FONT_DIR", fdir)
     monkeypatch.setattr(fonts_mod, "_fetch", lambda u, d: d.write_bytes(b"x" * 20000))
-    job = jobs.create_job(tmp_path / "jobs", [clip], "vi")
-    assert (job.path / "fonts" / "BeVietnamPro-Black.ttf").exists()
+    pipeline.create_job([clip], "vi", "auto", None, settings)
+    assert (fdir / "BeVietnamPro-Black.ttf").exists()
 
     monkeypatch.setattr(fonts_mod, "_fetch", lambda u, d: (_ for _ in ()).throw(OSError("mất mạng")))
-    with pytest.raises(FileNotFoundError, match="Thiếu font"):
-        jobs.create_job(tmp_path / "jobs", [clip], "ko")
+    with pytest.raises(pipeline.PipelineError, match="Thiếu font"):
+        pipeline.create_job([clip], "ko", "auto", None, settings)

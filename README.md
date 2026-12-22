@@ -1,130 +1,95 @@
 # ShortsForge
 
-Thả clip vào, chọn ngôn ngữ, nhận về **video Shorts dọc hoàn chỉnh có lời đọc**, theo phong cách
-video tổng hợp camera hành trình mẫu: video nằm giữa màn hình, tiêu đề đỏ/vàng bám phía trên,
-5 kiểu phụ đề, vòng tròn, zoom, làm mờ mặt và biển số.
+Thả clip camera hành trình vào, nhận về **video Shorts dọc có phân tích tình huống và giọng đọc**, theo
+phong cách video tổng hợp giao thông mẫu (kênh Hàn):
 
-- **agy CLI** (Antigravity) xem clip, phân tích và viết **kế hoạch dựng** (`edit_plan.json`): đoạn cắt,
-  tiêu đề, lời dẫn, **chỗ dừng hình để phân tích**, chỗ khoanh / mũi tên / zoom, ô chat, bong bóng thoại,
-  meme, vùng làm mờ.
-- **Code Python** tự **vẽ video** theo kế hoạch đó, đúng phong cách mẫu, và bắt buộc mỗi câu chuyện có
-  đủ phân tích, meme và ô chat (thiếu thì gửi agy làm lại).
-- **OmniVoice** (mã nguồn mở, chạy trên card NVIDIA của bạn) đọc lời bằng ngôn ngữ đã chọn.
-- **Code Python** kiểm tra kết quả của agy, ghép lời đọc, hạ tiếng gốc khi có lời đọc, chuẩn hoá âm lượng.
+- Video nằm giữa màn hình, tiêu đề 2 dòng đỏ / vàng phía trên, phụ đề lời dẫn trong khung video.
+- **Phân tích như video mẫu:** dừng hình hỏi người xem, tua lại, khoanh đỏ vật khó thấy, mũi tên chỉ vào vật,
+  zoom soi chi tiết, chiếu chậm, giải thích ai sai.
+- **Giọng đọc** (OmniVoice, chạy trên card NVIDIA của bạn). Giọng do AI chọn theo nội dung, hoặc bạn chọn.
+- **Cảnh hội thoại:** nền mờ, bong bóng đen chỉ vào người đang nói, **hình bóng người** (cảnh sát, đàn ông,
+  phụ nữ) cho người không có trong hình, như cảnh gọi cảnh sát trong video mẫu.
+- Meme, chữ tượng thanh, làm mờ mặt người và biển số.
+
+## Cách hoạt động
 
 ```
-1 Giao diện → 2 agy xem, phân tích → 3 agy viết kế hoạch dựng → 4 code dựng hình (phân tích, meme, ô chat)
-→ 5 OmniVoice đọc → 6 Ghép tiếng → 7 agy kiểm tra (sửa tối đa 2 vòng) → 8 MP4 + ảnh bìa + caption
+1 Chuẩn bị clip (ảnh lưới từng giây, nghe lời thoại bằng Whisper)
+→ 2 agy xem clip, phân tích, viết plan.json
+→ 3 code kiểm tra plan.json (sai thì gửi agy sửa)
+→ 4 OmniVoice đọc lời dẫn
+→ 5 code dựng hình + ghép tiếng → out/final.mp4
 ```
+
+- **agy** (Antigravity CLI) chỉ làm phần cần "mắt": xem clip và viết `plan.json`. Luật nằm ở `STYLE.md`
+  (cách phân tích của video mẫu) và `TASK.md` của mỗi job.
+- **Code Python** tự dựng mọi thứ theo `plan.json` và kiểm tra kế hoạch: có dừng hình, có khoanh / mũi tên /
+  zoom, có cảnh hội thoại, lời dẫn không đọc quá nhanh, không đè lên lời người trong clip… Thiếu thì agy phải làm lại.
 
 ## Chạy trên Windows (card NVIDIA): chỉ cần một file
 
-Bấm đúp **`ShortsForge.bat`**. Lần đầu nó tự cài mọi thứ, mất khoảng 10–20 phút, rồi mở giao diện.
-Các lần sau nó mở thẳng giao diện.
+Bấm đúp **`ShortsForge.bat`**. Lần đầu nó tự cài mọi thứ (10–20 phút) rồi mở giao diện. Các lần sau mở thẳng.
 
 | Bước | Việc file .bat làm |
 |---|---|
 | 1 | Cài **Python 3.11** bằng winget nếu chưa có |
 | 2 | Cài **ffmpeg** bằng winget nếu chưa có |
-| 3 | Cài **agy** (Antigravity CLI) bằng lệnh cài chính thức của Google, dự phòng bằng winget |
-| 4 | Mở cửa sổ **đăng nhập agy** (chỉ lần đầu): đăng nhập Google, đóng cửa sổ đó, bấm phím bất kỳ để tiếp tục |
-| 5 | Tạo `.venv`, cài **PyTorch bản CUDA hợp với card** (GTX 10xx như 1080 Ti dùng CUDA 12.6, RTX 20xx trở lên dùng 12.8), OmniVoice, Gradio |
+| 3 | Cài **agy** (Antigravity CLI) |
+| 4 | Mở cửa sổ **đăng nhập agy** (chỉ lần đầu): đăng nhập Google, đóng cửa sổ đó, bấm phím bất kỳ |
+| 5 | Tạo `.venv`, cài **PyTorch bản CUDA hợp với card** (GTX 10xx như 1080 Ti dùng CUDA 12.6), OmniVoice, Gradio |
 | 6 | Tải font |
 | 7 | Mở giao diện tại `http://127.0.0.1:7860` |
 
-Cần Windows 10/11 có **winget** (có sẵn trong *App Installer* của Microsoft Store), mạng internet,
-và driver NVIDIA mới. Nếu một bước báo **[LOI]**, làm theo dòng hướng dẫn hiện ra rồi bấm đúp lại file .bat.
-Muốn đăng nhập agy lại thì xoá file `.agy_login_ok` rồi chạy lại.
+Cần Windows 10/11 có **winget**, mạng internet và driver NVIDIA mới. Bước nào báo **[LOI]** thì làm theo dòng
+hướng dẫn rồi bấm đúp lại file .bat. Muốn đăng nhập agy lại thì xoá file `.agy_login_ok`.
 
 ## Dùng
 
-**Giọng đọc:** mặc định là **Tự động**: agy xem video rồi tự viết **mô tả giọng** hợp nội dung
-(ví dụ video kịch tính thì `male, middle-aged, low pitch`, video hài thì `female, young adult, moderate pitch`).
-Giọng AI chọn hiện ở trạm 3. Làm xong video, bấm *Nghe thử* để nghe lại giọng đó.
-Luật chọn giọng nằm ở `STYLE.md` mục 8, sửa được.
-
-Muốn tự chọn thì mỗi ngôn ngữ cũng có sẵn giọng **Nam** và **Nữ** tạo từ **mô tả giọng** của OmniVoice,
-nên không cần file giọng mẫu. Lần đầu dùng một giọng (bấm *Nghe thử* hoặc làm video), tool đọc câu mẫu
-theo mô tả rồi **khoá giọng đó lại** (file `voices/<lang>/*.pt`), để mọi câu trong video cùng một người đọc.
-
-Muốn thêm giọng khác, vào tab **Tạo giọng đọc**:
-- **Từ mô tả**: chọn giới tính, tuổi, cao độ, thì thầm, giọng vùng (tiếng Anh). Chưa ưng thì bấm
-  **Tạo giọng** lại. Mỗi lần có thể ra một người hơi khác.
-- **Từ file giọng mẫu**: 10–20 giây giọng người bản xứ đọc rõ, không nhạc nền. Chỉ dùng giọng của bạn
-  hoặc của người đã đồng ý cho nhân bản giọng.
-
-Cũng có thể sửa thẳng `design` trong `languages/<lang>.yaml`, ví dụ `design: "male, elderly, very low pitch"`.
-Đổi mô tả thì giọng được tạo lại ở lần dùng tiếp theo.
-
-**Làm video** ở tab **Làm video**:
 1. Kéo thả một hoặc nhiều clip.
-2. Chọn **ngôn ngữ video** (Tiếng Việt, 한국어, English, 日本語, 中文). **Giọng đọc** để *Tự động* hoặc chọn giọng có sẵn.
-3. **Thời lượng**: để *Tự động* thì agy tự quyết theo nội dung, hoặc chọn mức tối đa.
-4. Bấm **Tạo video**. Theo dõi 8 trạm. Xem output của agy trong *Nhật ký agy*.
-5. Xong thì xem video, tải MP4, ảnh bìa, caption.
-6. Muốn sửa lời đọc: mở *Lời đọc*, sửa chữ hoặc thời gian, rồi bấm **Lưu, đọc lại câu đã sửa và ghép lại**.
-   Chỉ các câu đã sửa được đọc lại.
+2. Chọn **ngôn ngữ video** (Việt, Hàn, Anh, Nhật, Trung).
+3. Chọn **giọng đọc**: *Tự động* (agy chọn theo nội dung), giọng Nam / Nữ có sẵn, hoặc gõ mô tả giọng, ví dụ
+   `male, young adult, moderate pitch`.
+4. Chọn **thời lượng**: *Tự động* (agy giữ trọn mạch chuyện, cắt đoạn chết) hoặc tối đa 1 / 2 / 3 phút.
+5. Bấm **Tạo video**. Thanh trạng thái quay vòng và nhật ký hiện từng bước.
 
-Chạy không cần giao diện:
+Kết quả trong `jobs/<thời gian>/out/`: `final.mp4`, `thumbnail.jpg`, `publish.txt` (tiêu đề, mô tả, hashtag).
 
-```bash
-.venv\Scripts\python cli.py run clip1.mp4 clip2.mp4 --lang ko
-```
+**Sửa tay:** mở `jobs/<job>/plan.json`, sửa chữ, mốc giây hoặc toạ độ, lưu lại, rồi bấm **Dựng lại từ
+plan.json** trong giao diện (hoặc `python cli.py rerender jobs/<job>`). Không gọi lại agy; câu đọc không đổi
+thì không đọc lại. Xem nhanh một khung: `python cli.py still jobs/<job> 12.5`.
 
-```bash
-.venv\Scripts\python cli.py run input\*.mp4 --lang vi --voice vi_nu --max-sec 90 --bgm assets\bgm\nhac.mp3
-```
+**Giọng đọc:** OmniVoice tạo giọng từ mô tả, không cần file mẫu. Lần đầu dùng một mô tả, tool đọc câu mẫu rồi
+khoá giọng đó (`voices/designs/`), để mọi câu và mọi video sau cùng một người đọc.
+Từ dùng được: male / female; child, teenager, young adult, middle-aged, elderly; very low pitch … very high
+pitch; whisper; … accent (chỉ tiếng Anh).
 
-Kiểm tra máy đã cài đủ chưa: `.venv\Scripts\python cli.py check`.
-
-Mỗi lần làm video là một thư mục trong `jobs/` (clip, `TASK.md` gửi agy, kết quả trong `out/`, nhật ký trong `logs/`).
-
-## Meme riêng của kênh
-
-Có sẵn khoảng 30 sticker meme động (emoji động Noto của Google, giấy phép Apache 2.0, tự tải lần đầu dùng).
-Muốn thêm meme của bạn: chép ảnh `.png`, `.gif`, `.webp`, `.jpg` vào `assets/memes/`. Tên file là id meme.
-Ghi mô tả để agy biết khi nào dùng trong `assets/memes/memes.yaml`, ví dụ:
-
-```yaml
-meo_cuoi: "mèo cười lăn lộn, dùng khi tình huống hài"
-```
-
-Chỉ dùng ảnh bạn có quyền sử dụng.
-
-## Sửa tay kế hoạch dựng
-
-Mỗi job có `jobs/<job>/out/edit_plan.json` (giải thích trong `STYLE.md`). Sửa toạ độ, mốc giây, chữ, meme rồi chạy:
-
-```bash
-.venv\Scripts\python cli.py rerender jobs\<job>
-```
+**Hình bóng người riêng:** đặt PNG nền trong suốt vào `assets/silhouettes/<tên>.png` (ví dụ `police.png` để
+thay hình cảnh sát có sẵn). **Meme riêng:** đặt ảnh / GIF vào `assets/memes/` và ghi mô tả trong
+`assets/memes/memes.yaml`.
 
 ## Chỉnh phong cách
 
-- **`STYLE.md`**: luật dựng rút ra từ video mẫu (khuôn hình, chữ, ô chat, phân tích, meme, thời lượng, lời đọc).
-  agy đọc file này mỗi lần dựng, nên muốn đổi kiểu video thì sửa ở đây.
-- **`languages/<lang>.yaml`**: font, giới hạn tốc độ đọc (`max_rate`), độ dài dòng phụ đề, giọng.
-  Có thể đổi sang bản OmniVoice tinh chỉnh tiếng Việt bằng dòng `tts_model`.
-- **`settings.yaml`**: đường dẫn agy, model, thời gian chờ, mức hạ tiếng gốc, nhạc nền, âm lượng −14 LUFS.
-
-Thêm ngôn ngữ mới: chép một file yaml trong `languages/`, đổi `code`, font, `max_rate`, rồi tạo giọng mẫu.
+- **`STYLE.md`**: cách phân tích (6 nhịp của video mẫu), dừng hình, cảnh hội thoại, mũi tên, giọng đọc.
+- **`languages/<code>.yaml`**: font, tốc độ đọc tối đa, giọng có sẵn.
+- **`settings.yaml`**: đường dẫn agy, số lần sửa, giọng (OmniVoice), nghe lời thoại (Whisper), bộ nén video,
+  mức hạ tiếng gốc khi có lời đọc, âm lượng −14 LUFS.
 
 ## Khi có lỗi
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| `agy chưa đăng nhập` | Xoá file `.agy_login_ok`, chạy lại `ShortsForge.bat` để đăng nhập lại |
-| agy chạy mãi không xong | Tăng `agy.run_timeout_sec` / `print_timeout` trong `settings.yaml`. Xem `jobs/<job>/logs/agy.log` |
-| `agy chưa viết đúng kế hoạch dựng sau khi sửa` | Lỗi cụ thể nằm trong thông báo và `jobs/<job>/FIX.md`. Có thể tăng `agy.retries` |
-| Vòng tròn / mũi tên lệch chỗ | Sửa toạ độ trong `out/edit_plan.json` rồi chạy `cli.py rerender`. Bật *agy xem lại bản cuối* để agy tự sửa |
-| Dựng hình chậm | Đặt `render.encoder: h264_nvenc` trong `settings.yaml` để nén bằng card NVIDIA |
-| agy dừng để hỏi quyền | Giữ `agy.skip_permissions: true`, hoặc cho phép thư mục `jobs` trong cài đặt của agy |
-| `PyTorch không thấy GPU` | Cập nhật driver NVIDIA, rồi chạy lại `ShortsForge.bat` (nó tự cài lại PyTorch hợp với card) |
-| Card GTX 10xx đọc chậm | Bình thường: card đời cũ chạy float32. Giảm `tts.num_step` xuống 16 trong `settings.yaml` để nhanh hơn |
-| `No module named 'triton'` | Tool đã tắt kernel cần triton (`USE_HUB_KERNELS=NO`) và giữ `tts.attn_implementation: sdpa`. Nếu vẫn lỗi, gửi `logs/errors.log` |
-| `Mô tả giọng có từ không hỗ trợ` | Chỉ dùng các từ: male/female; child, teenager, young adult, middle-aged, elderly; very low pitch … very high pitch; whisper; … accent |
-| Giọng mặc định nghe không hợp | Tạo giọng mới ở tab **Tạo giọng đọc**, hoặc đổi `design` trong yaml |
-| Chữ hiện ô vuông | Thiếu font: chạy lại `ShortsForge.bat` khi có mạng, kiểm tra `fonts` trong yaml |
+| `agy chưa đăng nhập` | Xoá file `.agy_login_ok`, chạy lại `ShortsForge.bat` |
+| agy chạy mãi không xong | Tăng `agy.run_timeout_sec` / `print_timeout`. Xem `jobs/<job>/logs/agy.log` |
+| `agy chưa viết đúng kế hoạch sau khi sửa` | Lỗi cụ thể nằm trong thông báo và `jobs/<job>/FIX.md`. Tăng `agy.retries`, hoặc sửa tay `plan.json` rồi Dựng lại |
+| Vòng tròn / mũi tên lệch chỗ | Sửa toạ độ trong `plan.json` rồi Dựng lại |
+| Dựng hình chậm | Đặt `render.encoder: h264_nvenc` để nén bằng card NVIDIA |
+| `PyTorch không thấy GPU` | Cập nhật driver NVIDIA, chạy lại `ShortsForge.bat` |
+| Card GTX 10xx đọc chậm | Bình thường (card đời cũ chạy float32). Giảm `tts.num_step` xuống 16 |
+| `No module named 'triton'` | Tool đã tắt kernel cần triton. Nếu vẫn lỗi, gửi `logs/errors.log` |
+| `Mô tả giọng có từ không hỗ trợ` | Chỉ dùng các từ ở mục Giọng đọc phía trên |
+| Chữ hiện ô vuông | Thiếu font: chạy lại `ShortsForge.bat` khi có mạng |
+
+Lỗi chi tiết của giao diện nằm ở `logs/errors.log`; nhật ký từng job ở `jobs/<job>/logs/`.
 
 ## Test
 
@@ -132,17 +97,12 @@ Thêm ngôn ngữ mới: chép một file yaml trong `languages/`, đổi `code`
 .venv\Scripts\python -m pytest -q
 ```
 
-Test dùng một agy giả (`tests/fake_agy.py`) và giọng giả (`SHORTSFORGE_FAKE_TTS=1`), nên chạy được
-cả khi không có agy và GPU. Test chạy trọn 8 trạm, vòng sửa khi câu đọc quá nhanh, và sửa tay rồi đọc lại.
+Test dùng agy giả (`tests/fake_agy.py`) và giọng giả (`SHORTSFORGE_FAKE_TTS=1`), chạy được cả khi không có agy
+và GPU: chạy trọn 5 bước, vòng gửi agy sửa, dựng lại chỉ đọc câu đã sửa, các luật kiểm tra kế hoạch.
 
 ## Lưu ý
 
-- agy tự dựng nên kết quả mỗi lần chạy có thể khác nhau. Code luôn kiểm tra 3 file agy trả về
-  (đúng định dạng, đúng mốc thời gian, tốc độ đọc) và gửi lại agy sửa khi sai.
-- `agy -p` từng có lỗi không in gì hoặc treo khi chạy qua subprocess, nên tool chạy agy trong
-  pseudo-terminal (ConPTY qua `pywinpty` trên Windows) và đọc kết quả từ file, không dựa vào stdout.
-- Hãy kiểm tra giấy phép của model OmniVoice bạn chọn trước khi dùng cho kênh có kiếm tiền.
-  Clip nguồn cũng phải là clip bạn có quyền sử dụng.
-- Trước khi agy xem clip, tool nghe lời thoại trong clip bằng Whisper (`openai/whisper-large-v3-turbo`, tải
-  khoảng 1,6 GB lần đầu) và ghi kèm mốc giây vào `work/transcripts/`, để ô chat hiện đúng lúc người nói.
-  Tắt bằng `asr: enabled: false` trong `settings.yaml`; lỗi ở bước này chỉ bị bỏ qua.
+- Kết quả của agy mỗi lần có thể khác nhau; code luôn kiểm tra `plan.json` và gửi lại agy khi sai.
+- agy chạy trong pseudo-terminal (ConPTY qua `pywinpty` trên Windows) vì `agy -p` có thể treo khi không có TTY.
+- Hãy kiểm tra giấy phép của model OmniVoice trước khi dùng cho kênh kiếm tiền. Clip nguồn phải là clip bạn có
+  quyền sử dụng.

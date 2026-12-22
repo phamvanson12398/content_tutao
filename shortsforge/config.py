@@ -13,16 +13,18 @@ FONT_DIR = ROOT / "assets" / "fonts"
 BGM_DIR = ROOT / "assets" / "bgm"
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
 STYLE_FILE = ROOT / "STYLE.md"
+VOICE_DIR = ROOT / "voices"
 
 DEFAULTS: dict = {
     "jobs_dir": "jobs",
+    "max_sec": 180,
     "agy": {
         "command": "agy",
         "model": "",
         "print_timeout": "40m",
         "run_timeout_sec": 2700,
         "skip_permissions": True,
-        "retries": 2,
+        "retries": 3,
         "extra_args": [],
     },
     "tts": {
@@ -30,22 +32,12 @@ DEFAULTS: dict = {
         "device": "cuda:0",
         "dtype": "auto",
         "num_step": 32,
-        "fill_ratio": 0.96,
+        "fill_ratio": 0.95,
         "attn_implementation": "sdpa",
     },
-    "render": {"encoder": "libx264", "preset": "fast", "crf": 18, "bitrate": "12M"},
-    "mix": {
-        "duck_threshold": 0.03,
-        "duck_ratio": 8,
-        "duck_attack_ms": 20,
-        "duck_release_ms": 400,
-        "voice_gain_db": 0,
-        "bgm_gain_db": -22,
-        "loudness_lufs": -14,
-        "audio_bitrate": "192k",
-    },
-    "qa": {"enabled": True, "max_rounds": 2},
     "asr": {"enabled": True, "model": "openai/whisper-large-v3-turbo", "device": ""},
+    "render": {"encoder": "libx264", "preset": "fast", "crf": 18, "bitrate": "12M"},
+    "audio": {"source_gain_db": 0, "duck_db": -14, "voice_gain_db": 0, "loudness_lufs": -14},
 }
 
 

@@ -14,8 +14,6 @@ YELLOW = (255, 225, 0)
 WHITE = (255, 255, 255)
 BLACK = (0, 0, 0)
 HIGHLIGHT = {"orange": (255, 138, 0), "red": (255, 45, 85), "yellow": (255, 225, 0), "blue": (47, 155, 255)}
-CHAT_LEFT = (233, 233, 235)
-CHAT_RIGHT = (10, 132, 255)
 
 _CJK = re.compile(r"[぀-ヿ㐀-䶿一-鿿가-힯]")
 
@@ -153,37 +151,13 @@ def narration_block(text: str, font_path: Path, max_chars: int, mode: str, highl
     return text_image(lines, f, fill=WHITE, bg=(0, 0, 0, 153), pad=(22, 12), radius=10, highlight=highlight)
 
 
-def shout_block(text: str, font_path: Path, max_chars: int, mode: str) -> np.ndarray:
-    f = font(str(font_path), 58)
-    lines = wrap(text, f, 820, max_chars, mode)[:2]
-    img = text_image(lines, f, fill=YELLOW, stroke=5, stroke_fill=BLACK, align="left")
-    return shear(img, -0.1)
 
-
-def shear(img: np.ndarray, k: float) -> np.ndarray:
-    im = Image.fromarray(img)
-    extra = int(abs(k) * im.height)
-    out = im.transform((im.width + extra, im.height), Image.AFFINE,
-                       (1, k, -extra if k < 0 else 0, 0, 1, 0), resample=Image.BICUBIC)
-    return np.array(out)
-
-
-def aside_block(text: str, font_path: Path) -> np.ndarray:
-    return text_image([text], font(str(font_path), 34), fill=WHITE, stroke=4, stroke_fill=BLACK)
 
 
 def sfx_block(text: str, font_path: Path) -> np.ndarray:
     f = fit_font(font_path, text, 980, 140, 70)
     return text_image([text], f, fill=WHITE, stroke=8, stroke_fill=BLACK)
 
-
-def speaker_block(name: str, text: str, font_path: Path, max_chars: int, mode: str) -> np.ndarray:
-    fn = font(str(font_path), 30)
-    ft = font(str(font_path), 40)
-    top = text_image([name], fn, fill=YELLOW, bg=(0, 0, 0, 200), pad=(14, 6), radius=6)
-    body = text_image(wrap(text, ft, 900, max_chars, mode)[:2], ft, fill=WHITE, bg=(0, 0, 0, 170),
-                      pad=(18, 10), radius=8, align="left")
-    return vstack([top, body], gap=4, align="left")
 
 
 def bubble_block(text: str, font_path: Path, max_chars: int, mode: str) -> np.ndarray:
@@ -196,45 +170,6 @@ def meme_caption(text: str, font_path: Path, width: int) -> np.ndarray:
     f = fit_font(font_path, text, width * 1.25, 64, 30)
     return text_image([text], f, fill=WHITE, stroke=6, stroke_fill=BLACK)
 
-
-def chat_panel(messages: list[dict], shown: int, font_path: Path, title: str | None,
-               mode: str, width: int = 680) -> np.ndarray:
-    """Ô chat kiểu tin nhắn điện thoại: bên trái xám, bên phải xanh, hiện dần từng tin."""
-    fb = font(str(font_path), 34)
-    fname = font(str(font_path), 24)
-    rows = []
-    if title:
-        rows.append(text_image([title], font(str(font_path), 28), fill=(60, 60, 67), pad=(6, 2)))
-    last_side = None
-    for m in messages[:shown]:
-        right = m["side"] == "right"
-        lines = wrap(m["text"], fb, width * 0.68, 0, mode)[:4]
-        bub = text_image(lines, fb, fill=WHITE if right else (20, 20, 20),
-                         bg=CHAT_RIGHT + (255,) if right else CHAT_LEFT + (255,),
-                         pad=(20, 12), radius=26, align="left")
-        parts = []
-        if m.get("name") and m["side"] != last_side:
-            parts.append(text_image([m["name"]], fname, fill=(110, 110, 115), pad=(10, 0)))
-        parts.append(bub)
-        rows.append(("right" if right else "left", vstack(parts, gap=2, align="right" if right else "left")))
-        last_side = m["side"]
-    inner_w = width - 36
-    blocks = []
-    for r in rows:
-        side, img = r if isinstance(r, tuple) else ("center", r)
-        line = np.zeros((img.shape[0], inner_w, 4), np.uint8)
-        w = min(img.shape[1], inner_w)
-        x = 0 if side == "left" else (inner_w - w if side == "right" else (inner_w - w) // 2)
-        line[:, x:x + w] = img[:, :w]
-        blocks.append(line)
-    body = vstack(blocks, gap=10) if blocks else np.zeros((10, inner_w, 4), np.uint8)
-    H = body.shape[0] + 36
-    panel = Image.new("RGBA", (width, H), (0, 0, 0, 0))
-    ImageDraw.Draw(panel).rounded_rectangle([0, 0, width - 1, H - 1], radius=28,
-                                            fill=(255, 255, 255, 235), outline=(210, 210, 215, 255), width=2)
-    out = np.array(panel)
-    blend(out, body, 18, 18)
-    return out
 
 
 def blend(dst: np.ndarray, src: np.ndarray, x: int, y: int, alpha: float = 1.0) -> None:

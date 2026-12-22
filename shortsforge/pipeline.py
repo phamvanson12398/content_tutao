@@ -1,247 +1,255 @@
-"""Nối 8 trạm: giao diện → agy phân tích và viết kế hoạch → code dựng hình → OmniVoice → ghép tiếng
-→ agy kiểm tra → đầu ra."""
+"""Luồng làm một video:
+
+1. Chuẩn bị: chép clip vào job, chụp ảnh lưới từng giây, nghe lời thoại (Whisper), viết TASK.md cho agy.
+2. agy xem clip, phân tích tình huống, viết plan.json (cảnh, lời dẫn, khoanh, mũi tên, hội thoại...).
+3. Code kiểm tra plan.json; sai thì gửi agy sửa (FIX.md).
+4. OmniVoice đọc lời dẫn (giọng AI chọn hoặc giọng bạn chọn).
+5. Code dựng hình + ghép tiếng thành out/final.mp4.
+"""
 from __future__ import annotations
 
 import json
+import re
+import shutil
+import string
+import time
+from dataclasses import asdict, dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from .agy_client import AgyError, run_agy
-from .checks import check_plan_outputs, check_qa, check_voice_lines
-from .config import FONT_DIR
-from .jobs import Job, create_job
-from .media import extract_frame, probe
-from .mixer import final_mix
+from .agy_client import run_agy
 from .asr import transcribe_clips
-from .plan import build_timeline, edit_notes, out_to_src, voice_script
-from .render import RenderError, render_job
-from .tts import synth_lines
+from .config import FONT_DIR, SCHEMA_DIR, STYLE_FILE, TEMPLATE_DIR
+from .fonts import download_fonts, font_ok
+from .frames import grid_frames
+from .lang import Lang, load_lang
+from .media import MediaError, probe, require_ffmpeg
+from .plan import timeline, validate, voice_lines
+from .render import Renderer
+from .silhouette import catalog_markdown as icon_list
+from .stickers import catalog_markdown as meme_list
+from .voice import locked_voice, normalize_design, synth
 
-STATIONS = {
-    1: "Tạo job",
-    2: "agy xem và phân tích clip",
-    3: "agy viết kế hoạch dựng",
-    4: "Dựng video (phân tích, meme, ô chat)",
-    5: "OmniVoice đọc",
-    6: "Ghép tiếng",
-    7: "agy kiểm tra",
-    8: "Đầu ra",
-}
-
-# progress(station, status, message); status: "run" | "ok" | "skip" | "fail" | "info"
-Progress = Callable[[int, str, str], None]
-
-
-def _noop(station: int, status: str, msg: str) -> None:
-    pass
+AUTO = "auto"
+STEPS = {1: "Chuẩn bị clip", 2: "agy xem và phân tích", 3: "Kiểm tra kế hoạch", 4: "Lồng giọng", 5: "Dựng video"}
+Progress = Callable[[int, str], None]
 
 
 class PipelineError(RuntimeError):
     pass
 
 
+@dataclass
+class JobConfig:
+    lang: str
+    voice: str            # "auto" = AI chọn, hoặc mô tả giọng
+    max_sec: int | None   # None = tự động (tối đa settings.max_sec)
+    clips: list
+
+
+class Job:
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.config = JobConfig(**json.loads((self.path / "job.json").read_text(encoding="utf-8")))
+
+    @property
+    def id(self) -> str:
+        return self.path.name
+
+    @property
+    def lang(self) -> Lang:
+        return load_lang(self.config.lang)
+
+    @property
+    def plan_file(self) -> Path:
+        return self.path / "plan.json"
+
+    @property
+    def final(self) -> Path:
+        return self.path / "out" / "final.mp4"
+
+    def log(self, msg: str) -> None:
+        (self.path / "logs").mkdir(exist_ok=True)
+        with open(self.path / "logs" / "job.log", "a", encoding="utf-8") as f:
+            f.write(f"[{datetime.now():%H:%M:%S}] {msg}\n")
+
+    def clip_lengths(self) -> dict[str, float]:
+        return {f"input/{n}": probe(self.path / "input" / n)["duration"] for n in self.config.clips}
+
+
+def _safe(name: str) -> str:
+    stem = re.sub(r"[^\w.-]+", "_", Path(name).stem, flags=re.UNICODE).strip("_")[:40] or "clip"
+    return stem + Path(name).suffix.lower()
+
+
+def _template(name: str, **values) -> str:
+    return string.Template((TEMPLATE_DIR / name).read_text(encoding="utf-8")).safe_substitute(**values)
+
+
+def create_job(clips: list[Path], lang_code: str, voice: str, max_sec: int | None, settings: dict,
+               log: Callable[[str], None] = print) -> Job:
+    require_ffmpeg()
+    if not clips:
+        raise PipelineError("Chưa có clip nào.")
+    lang = load_lang(lang_code)
+    if voice != AUTO:
+        voice = normalize_design(voice)
+    missing = [lang.font_file(r) for r in ("title", "subtitle") if not font_ok(lang.font_file(r))]
+    if missing:
+        download_fonts(missing, log)
+        if any(not font_ok(m) for m in missing):
+            raise PipelineError(f"Thiếu font {', '.join(missing)} và không tải được (kiểm tra mạng). "
+                                f"Tải từ fonts.google.com rồi chép vào {FONT_DIR}")
+
+    path = Path(settings["jobs_dir"]) / datetime.now().strftime("%Y%m%d-%H%M%S")
+    while path.exists():
+        path = path.with_name(path.name + "_")
+    (path / "input").mkdir(parents=True)
+    names = []
+    for i, clip in enumerate(clips, 1):
+        clip = Path(clip)
+        info = probe(clip)
+        if not info["has_video"]:
+            raise MediaError(f"{clip.name} không có hình.")
+        name = f"{i:02d}_{_safe(clip.name)}"
+        shutil.copy2(clip, path / "input" / name)
+        names.append(name)
+    cfg = JobConfig(lang=lang.code, voice=voice, max_sec=max_sec, clips=names)
+    (path / "job.json").write_text(json.dumps(asdict(cfg), ensure_ascii=False, indent=2), encoding="utf-8")
+    job = Job(path)
+
+    shutil.copy2(STYLE_FILE, path / "STYLE.md")
+    shutil.copy2(SCHEMA_DIR / "plan.schema.json", path / "plan.schema.json")
+    clip_lines = []
+    for name in names:
+        info = probe(path / "input" / name)
+        try:
+            grid_frames(path / "input" / name, path / "work" / "frames" / Path(name).stem)
+        except Exception as e:  # noqa: BLE001  ảnh lưới chỉ để agy tham khảo
+            job.log(f"Không tạo được ảnh lưới cho {name}: {e}")
+        clip_lines.append(f"- `input/{name}`: {info['duration']:.1f} giây, {info['width']}×{info['height']}"
+                          + ("" if info["has_audio"] else ", không có tiếng"))
+    limit = max_sec or int(settings["max_sec"])
+    (path / "TASK.md").write_text(_template(
+        "TASK.md", job_id=job.id, lang_code=lang.code, lang_name=lang.agy_name, clip_list="\n".join(clip_lines),
+        duration_rule=(f"tối đa **{max_sec} giây**" if max_sec else
+                       f"**tự quyết** theo nội dung: giữ trọn mạch chuyện, cắt đoạn chết (tối đa {limit} giây)"),
+        voice_rule=("**Bạn tự chọn**: ghi `voice` (mô tả giọng) và `voice_reason` theo STYLE.md mục 8."
+                    if voice == AUTO else f"Đã chọn sẵn ({voice}), không ghi `voice`."),
+        max_rate=lang.max_rate, unit_label=lang.unit_label, sub_max_chars=lang.sub_max_chars,
+        meme_list=meme_list(), icon_list=icon_list(),
+    ), encoding="utf-8")
+    job.log(f"Tạo job {job.id}: {len(names)} clip, ngôn ngữ {lang.code}, giọng {voice}, "
+            f"thời lượng {max_sec or 'tự động'}")
+    return job
+
+
 def _bullets(items: list[str]) -> str:
-    return "\n".join(f"- {p}" for p in items)
+    return "\n".join(f"- {x}" for x in items)
 
 
-def _run_fix(job: Job, settings: dict, problems: list[str], progress: Progress) -> None:
-    job.write_template("FIX.md", "FIX.md", problems=_bullets(problems))
-    (job.out / "DONE").unlink(missing_ok=True)
-    progress(2, "run", "Đang nghe lời thoại trong clip…")
-    transcribe_clips(job, settings, log=lambda m: (job.log(m), progress(0, "info", m + "\n")))
-    progress(2, "run", "agy đang xem clip và viết kế hoạch dựng…")
-    run_agy(settings, "Đọc file FIX.md trong thư mục hiện tại và sửa đúng các lỗi trong đó.",
-            cwd=job.path, log_file=job.log_dir / "agy.log", add_dirs=[FONT_DIR],
-            on_output=lambda c: progress(0, "info", c))
+def _agy(job: Job, settings: dict, prompt: str, progress: Progress) -> None:
+    run_agy(settings, prompt, cwd=job.path, log_file=job.path / "logs" / "agy.log",
+            on_output=lambda chunk: progress(0, chunk))
 
 
-def plan_until_ok(job: Job, settings: dict, progress: Progress = _noop) -> dict:
-    """Kiểm tra kế hoạch của agy, gửi lại agy sửa cho tới khi đạt (tối đa agy.retries lần)."""
-    problems = check_plan_outputs(job)
+def plan_job(job: Job, settings: dict, progress: Progress) -> dict:
+    """agy viết plan.json; code kiểm tra và gửi sửa tới khi đúng."""
+    lang = job.lang
+    clips = job.clip_lengths()
+    limit = job.config.max_sec or int(settings["max_sec"])
+    need_voice = job.config.voice == AUTO
+    progress(2, "Đang nghe lời thoại trong clip…")
+    transcribe_clips(job, settings, log=lambda m: (job.log(m), progress(0, m + "\n")))
+    progress(2, "agy đang xem clip, phân tích tình huống và viết kế hoạch…")
+    job.plan_file.unlink(missing_ok=True)
+    _agy(job, settings, "Đọc file TASK.md trong thư mục hiện tại và làm đúng, đủ mọi yêu cầu trong đó.", progress)
     tries = 0
-    while problems and tries < int(settings["agy"]["retries"]):
+    while True:
+        progress(3, "Đang kiểm tra plan.json…")
+        plan, problems = validate(job.plan_file, clips, lang, limit, need_voice)
+        if not problems:
+            break
         tries += 1
-        job.log(f"Kế hoạch còn {len(problems)} lỗi, gửi lại lần {tries}:\n" + _bullets(problems))
-        progress(3, "run", f"Kế hoạch còn {len(problems)} lỗi, nhờ agy sửa (lần {tries})…")
-        _run_fix(job, settings, problems, progress)
-        problems = check_plan_outputs(job)
-    if problems:
-        for st in (2, 3):
-            progress(st, "fail", "")
-        raise PipelineError("agy chưa viết đúng kế hoạch dựng sau khi sửa:\n" + _bullets(problems))
-    return json.loads(job.edit_plan.read_text(encoding="utf-8"))
-
-
-def agy_plan(job: Job, settings: dict, progress: Progress = _noop) -> dict:
-    """Trạm 2–3: agy xem, phân tích và viết out/edit_plan.json."""
-    for st in (2, 3):
-        progress(st, "run", "agy đang xem clip và viết kế hoạch dựng…")
-    (job.out / "DONE").unlink(missing_ok=True)
-    progress(2, "run", "Đang nghe lời thoại trong clip…")
-    transcribe_clips(job, settings, log=lambda m: (job.log(m), progress(0, "info", m + "\n")))
-    progress(2, "run", "agy đang xem clip và viết kế hoạch dựng…")
-    run_agy(settings, "Đọc file TASK.md trong thư mục hiện tại và làm đúng, đủ mọi yêu cầu trong đó.",
-            cwd=job.path, log_file=job.log_dir / "agy.log", add_dirs=[FONT_DIR],
-            on_output=lambda chunk: progress(0, "info", chunk))
-    plan = plan_until_ok(job, settings, progress)
-    counts: dict[str, int] = {}
-    for it in plan["items"]:
-        counts[it["type"]] = counts.get(it["type"], 0) + 1
-    progress(2, "ok", f"{len(plan['segments'])} câu chuyện")
-    msg = (f"{counts.get('narration', 0)} lời dẫn, "
-           f"{sum(counts.get(k, 0) for k in ('circle', 'arrow', 'zoom'))} phân tích, "
-           f"{counts.get('meme', 0)} meme, {counts.get('chat', 0) + counts.get('bubble', 0)} ô chat/bong bóng"
-           + (f", {counts['offscreen']} cảnh tái hiện cuộc nói chuyện" if counts.get('offscreen') else ""))
-    if job.config.voice_id == "auto":
-        msg += f". Giọng AI chọn: {plan['voice_design']}"
-        if plan.get("voice_design_reason"):
-            msg += f" ({plan['voice_design_reason']})"
+        job.log(f"Kế hoạch còn {len(problems)} lỗi (lần {tries}):\n" + _bullets(problems))
+        if tries > int(settings["agy"]["retries"]):
+            raise PipelineError("agy chưa viết đúng kế hoạch sau khi sửa:\n" + _bullets(problems))
+        progress(3, f"Kế hoạch còn {len(problems)} lỗi, nhờ agy sửa (lần {tries})…")
+        (job.path / "FIX.md").write_text(_template("FIX.md", lang_name=lang.agy_name, problems=_bullets(problems)),
+                                         encoding="utf-8")
+        _agy(job, settings, "Đọc file FIX.md trong thư mục hiện tại và sửa plan.json đúng như yêu cầu.", progress)
+    kinds: dict[str, int] = {}
+    for st in plan["stories"]:
+        for sh in st["shots"]:
+            kinds["hold"] = kinds.get("hold", 0) + ("hold" in sh)
+            for it in sh["items"]:
+                kinds[it["type"]] = kinds.get(it["type"], 0) + 1
+    msg = (f"{len(plan['stories'])} câu chuyện, {kinds.get('hold', 0)} lần dừng hình, "
+           f"{sum(kinds.get(k, 0) for k in ('circle', 'arrow', 'zoom'))} khoanh/mũi tên/zoom, "
+           f"{kinds.get('narration', 0)} câu dẫn, {kinds.get('talk', 0)} cảnh hội thoại")
+    if need_voice:
+        msg += f". Giọng AI chọn: {plan['voice']}"
     job.log(msg)
-    progress(3, "ok", msg)
+    progress(3, msg)
     return plan
 
 
-def build_video(job: Job, plan: dict, settings: dict, progress: Progress = _noop) -> dict:
-    """Trạm 4: code tự dựng video theo kế hoạch, rồi sinh voice_script.json và edit_notes.json."""
-    progress(4, "run", "Đang dựng hình…")
-    pieces = build_timeline(plan)
+def produce(job: Job, plan: dict, settings: dict, progress: Progress) -> dict:
+    """Lồng giọng và dựng video từ plan.json đã đúng."""
+    from .audio import build_audio
+    lang = job.lang
+    shots = timeline(plan)
+    lines = voice_lines(shots)
+    design = plan["voice"] if job.config.voice == AUTO else job.config.voice
+    progress(4, f"Tạo giọng đọc ({design})…")
+    voice = locked_voice(lang, design, settings)
+    wavs = synth(lines, voice, lang, settings, job.path / "work" / "tts",
+                 progress=lambda i, n, text: progress(4, f"Đọc câu {i}/{n}: {text[:60]}"))
+    audio = build_audio(shots, job.path, wavs, lines, settings, job.path / "work" / "audio.wav")
+    (job.path / "out").mkdir(exist_ok=True)
+    (job.path / "work" / "voice_lines.json").write_text(json.dumps(lines, ensure_ascii=False, indent=2),
+                                                        encoding="utf-8")
+    progress(5, "Đang dựng hình…")
+    r = Renderer(job.path, plan, shots, lang, FONT_DIR, progress=lambda m: progress(5, m))
+    r.render(job.final, audio, settings, job.path / "logs" / "render.log")
     try:
-        render_job(job, plan, settings, progress=lambda m: progress(4, "run", m))
-    except RenderError as e:
-        progress(4, "fail", str(e))
-        raise PipelineError(str(e)) from e
-    script = voice_script(plan, pieces)
-    job.save_json("voice_script.json", script)
-    notes = edit_notes(plan, pieces)
-    job.save_json("edit_notes.json", notes)
-    progress(4, "ok", f"{notes['duration']:.0f} giây. {notes['duration_reason']}")
-    return script
+        r.still(_thumb_time(shots), job.path / "out" / "thumbnail.jpg")
+    except Exception as e:  # noqa: BLE001
+        job.log(f"Không tạo được ảnh bìa: {e}")
+    pub = plan["publish"]
+    (job.path / "out" / "publish.txt").write_text(
+        f"{pub['title']}\n\n{pub['caption']}\n\n{' '.join(pub['hashtags'])}\n", encoding="utf-8")
+    total = shots[-1].out1
+    job.log(f"Xong: {job.final} ({total:.1f} giây)")
+    progress(5, f"Xong, video dài {total:.0f} giây")
+    return {"job": job, "video": job.final, "duration": total, "plan": plan}
 
 
-def voice_and_mix(job: Job, settings: dict, progress: Progress = _noop,
-                  only_ids: set[int] | None = None) -> Path:
-    """Trạm 5–6: OmniVoice đọc rồi ghép vào video."""
-    script = job.load_json("voice_script.json")
-    progress(5, "run", "Đang nạp OmniVoice…")
-    synth_lines(job, script, settings, only_ids=only_ids,
-                progress=lambda i, n, text: progress(5, "run", f"Câu {i}/{n}: {text[:60]}"))
-    progress(5, "ok", "")
-    progress(6, "run", "Đang ghép tiếng…")
-    out = final_mix(job, script, settings)
-    progress(6, "ok", "")
-    return out
+def _thumb_time(shots) -> float:
+    for s in shots:  # khung dừng hình đầu tiên thường là khoảnh khắc đắt nhất
+        if s.hold:
+            return s.out0 + min(1.5, s.out_len / 2)
+    return shots[0].out0 + shots[0].out_len / 2
 
 
-def qa_round(job: Job, settings: dict, progress: Progress = _noop) -> list[dict]:
-    """Trạm 7: agy chấm bản cuối, trả về các lỗi mức high."""
-    progress(7, "run", "agy đang xem bản cuối…")
-    (job.out / "qa.json").unlink(missing_ok=True)
-    job.write_template("REVIEW.md", "REVIEW.md")
-    run_agy(settings, "Đọc file REVIEW.md trong thư mục hiện tại và làm đúng yêu cầu trong đó.",
-            cwd=job.path, log_file=job.log_dir / "agy_qa.log",
-            on_output=lambda c: progress(0, "info", c))
-    qa, problems = check_qa(job)
-    if qa is None:
-        job.log("Không đọc được qa.json, bỏ qua vòng kiểm tra:\n" + _bullets(problems))
-        progress(7, "skip", "agy không trả kết quả chấm hợp lệ, bỏ qua")
-        return []
-    return [i for i in qa["issues"] if i["severity"] == "high"]
+def run(clips: list[Path], lang_code: str, voice: str, max_sec: int | None, settings: dict,
+        progress: Progress = lambda s, m: None) -> dict:
+    start = time.time()
+    progress(1, "Đang chép clip, chụp ảnh lưới…")
+    job = create_job(clips, lang_code, voice, max_sec, settings, log=lambda m: progress(0, m + "\n"))
+    progress(1, f"Job {job.id}")
+    plan = plan_job(job, settings, progress)
+    result = produce(job, plan, settings, progress)
+    job.log(f"Tổng thời gian {time.time() - start:.0f} giây")
+    return result
 
 
-def finish(job: Job, progress: Progress = _noop) -> dict:
-    """Trạm 8: ảnh bìa và caption."""
-    progress(8, "run", "")
-    notes = job.load_json("edit_notes.json")
-    duration = probe(job.final)["duration"]
-    thumb = extract_frame(job.final, min(notes.get("thumbnail_t", 1.0), max(duration - 0.1, 0)),
-                          job.out / "thumbnail.jpg")
-    pub = notes["publish"]
-    caption = job.out / "caption.txt"
-    tags = " ".join(t if t.startswith("#") else f"#{t}" for t in pub.get("hashtags", []))
-    caption.write_text(f"{pub['title']}\n\n{pub['caption']}\n\n{tags}\n", encoding="utf-8")
-    progress(8, "ok", str(job.final))
-    return {"video": job.final, "thumbnail": thumb, "caption": caption, "job": job.path}
-
-
-def run_pipeline(clips: list[Path], lang: str, voice_id: str | None, max_sec: int | None,
-                 settings: dict, qa: bool | None = None, bgm: Path | None = None,
-                 progress: Progress = _noop) -> dict:
-    qa = settings["qa"]["enabled"] if qa is None else qa
-    progress(1, "run", "")
-    job = create_job(Path(settings["jobs_dir"]), clips, lang, voice_id, max_sec, qa=qa, bgm=bgm)
-    progress(1, "ok", job.path.name)
-    try:
-        plan = agy_plan(job, settings, progress)
-        build_video(job, plan, settings, progress)
-        voice_and_mix(job, settings, progress)
-
-        if qa:
-            for rnd in range(1, int(settings["qa"]["max_rounds"]) + 1):
-                issues = qa_round(job, settings, progress)
-                if not issues:
-                    progress(7, "ok", "Không còn lỗi nghiêm trọng")
-                    break
-                job.log(f"QA vòng {rnd}: {len(issues)} lỗi")
-                if rnd == int(settings["qa"]["max_rounds"]):
-                    progress(7, "ok", f"Còn {len(issues)} lỗi sau {rnd} vòng, xem out/qa.json")
-                    break
-                fix = [f"[{i['t']:.1f}s] ({i['type']}) {i['desc']}" + (f" → {i['fix']}" if i.get("fix") else "")
-                       for i in issues]
-                progress(7, "run", f"Vòng {rnd}: {len(issues)} lỗi, nhờ agy sửa kế hoạch…")
-                _run_fix(job, settings, fix, progress)
-                plan = plan_until_ok(job, settings, progress)
-                build_video(job, plan, settings, progress)
-                voice_and_mix(job, settings, progress)
-        else:
-            progress(7, "skip", "Đã tắt")
-        return finish(job, progress)
-    except (AgyError, PipelineError) as e:
-        job.log(f"LỖI: {e}")
-        raise
-
-
-def update_script_and_revoice(job: Job, new_lines: list[dict], settings: dict,
-                              progress: Progress = _noop) -> tuple[list[str], Path | None]:
-    """Dùng cho giao diện: sửa lời dẫn (chữ, thời gian, đọc hay không), ghi vào kế hoạch, dựng lại hình
-    (phụ đề khớp lời mới), chỉ đọc lại các câu thay đổi, rồi ghép lại."""
-    script = job.load_json("voice_script.json")
-    plan = json.loads(job.edit_plan.read_text(encoding="utf-8"))
-    pieces = build_timeline(plan)
-    old = {l["id"]: l for l in script["lines"]}
-    changed: set[int] = set()
-    problems: list[str] = []
-    for nl in new_lines:
-        ol = old.get(nl["id"])
-        if ol is None:
-            problems.append(f"Câu {nl['id']}: không thêm câu mới ở đây được, chỉ sửa câu có sẵn.")
-            continue
-        if ol["text"] == nl["text"] and ol["t"] == nl["t"] and ol.get("voice", True) == nl.get("voice", True):
-            continue
-        changed.add(nl["id"])
-        item = plan["items"][ol["item"]]
-        item["text"] = nl["text"]
-        item["voice"] = nl.get("voice", True)
-        if nl["t"] != ol["t"]:
-            a = out_to_src(pieces, item["seg"], nl["t"][0])
-            b = out_to_src(pieces, item["seg"], nl["t"][1])
-            if a is None or b is None or b <= a:
-                problems.append(f"Câu {nl['id']}: thời gian {nl['t']} phải nằm trong câu chuyện của nó "
-                                "và không rơi vào đoạn phát lại chậm.")
-                continue
-            item["t"] = [a, b]
+def rerender(job_path: Path, settings: dict, progress: Progress = lambda s, m: None) -> dict:
+    """Dựng lại sau khi sửa tay plan.json (không gọi agy). Câu đọc không đổi thì không đọc lại."""
+    job = Job(job_path)
+    limit = job.config.max_sec or int(settings["max_sec"])
+    plan, problems = validate(job.plan_file, job.clip_lengths(), job.lang, limit, job.config.voice == AUTO)
     if problems:
-        return problems, None
-    new_script = voice_script(plan, pieces)
-    problems = check_voice_lines(new_script, job.lang, new_script["duration"])
-    if problems:
-        return problems, None
-    job.edit_plan.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
-    job.log(f"Sửa tay lời đọc: câu {sorted(changed)}")
-    build_video(job, plan, settings, progress)
-    by_item = {l["item"]: l["id"] for l in job.load_json("voice_script.json")["lines"]}
-    moved = any(old[i]["t"] != next(n["t"] for n in new_lines if n["id"] == i) for i in changed)
-    # đổi thời gian có thể đổi thứ tự câu (và số thứ tự file đọc), nên đọc lại tất cả cho chắc
-    redo = None if moved else {by_item[old[i]["item"]] for i in changed if old[i]["item"] in by_item}
-    out = voice_and_mix(job, settings, progress, only_ids=redo)
-    finish(job, progress)
-    return [], out
+        raise PipelineError("plan.json còn lỗi:\n" + _bullets(problems))
+    return produce(job, plan, settings, progress)

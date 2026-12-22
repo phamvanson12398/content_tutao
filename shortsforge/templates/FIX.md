@@ -1,11 +1,9 @@
-# FIX.md: sửa kế hoạch dựng của job $job_id
+# FIX.md: sửa plan.json
 
-Kế hoạch `out/edit_plan.json` (hoặc bản dựng từ kế hoạch đó) còn các lỗi dưới đây. **Sửa trong
-`out/edit_plan.json`**, chỉ sửa đúng các lỗi này, giữ nguyên phần còn lại. Không tự dựng video.
-Luật vẫn như trong `STYLE.md` và `TASK.md` (ngôn ngữ video: **$lang_agy_name**).
+`plan.json` còn các lỗi dưới đây. **Sửa trực tiếp `plan.json`**, chỉ sửa đúng các lỗi này, giữ nguyên phần còn
+lại. Luật như trong `STYLE.md` và `TASK.md` (ngôn ngữ video: **$lang_name**). Cần thì xem lại clip và ảnh lưới.
 
 ## Lỗi cần sửa
 $problems
 
-## Sau khi sửa
-Xoá `out/DONE` cũ, rồi tạo lại file rỗng `out/DONE` khi xong. Không hỏi lại.
+Không hỏi lại. Sửa xong `plan.json` là xong.

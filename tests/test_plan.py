@@ -1,0 +1,71 @@
+"""Luật kiểm tra plan.json."""
+import copy
+import importlib.util
+from pathlib import Path
+
+from shortsforge.lang import load_lang
+from shortsforge.plan import check_plan, schema_problems, timeline, voice_lines
+
+spec = importlib.util.spec_from_file_location("fake_agy", Path(__file__).parent / "fake_agy.py")
+fake = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fake)
+VI = load_lang("vi")
+CLIPS = {"input/01_clip.mp4": 8.0}
+
+
+def check(plan, need_voice=False):
+    assert schema_problems(plan) == []
+    return check_plan(plan, CLIPS, VI, 180, need_voice)
+
+
+def test_good_plan_passes():
+    assert check(fake.good_plan("vi"), need_voice=True) == []
+
+
+def test_timeline_and_voice_lines():
+    shots = timeline(fake.good_plan("vi"))
+    assert [round(s.out0, 2) for s in shots] == [0, 3, 5, 7, 9.5, 12.5]
+    assert shots[3].src_time(8.5) == 1.5 + 1.5 * 0.6
+    assert [l["t"] for l in voice_lines(shots)] == [[0.1, 2.8], [3.1, 4.9], [9.6, 12.4]]
+
+
+def test_talk_rules():
+    plan = fake.good_plan("vi")
+    talk = plan["stories"][0]["shots"][5]["items"][3]
+    talk["lines"][1]["icon"] = "alien"
+    talk["lines"].append({"at": 6.5, "text": "x"})
+    probs = " ".join(check(plan))
+    assert "alien" in probs and "cần `point`" in probs and "1 giây hiện to" in probs
+
+
+def test_narration_must_not_talk_over_dialogue_or_be_too_fast():
+    plan = fake.good_plan("vi")
+    items = plan["stories"][0]["shots"][5]["items"]
+    items.append({"type": "narration", "t": [6.0, 6.5], "text": "Một câu đọc rất dài không thể nào kịp"})
+    probs = " ".join(check(plan))
+    assert "trùng lời dẫn" in probs and "quá nhanh" in probs
+
+
+def test_story_minimums():
+    plan = fake.good_plan("vi")
+    story = plan["stories"][0]
+    story["shots"] = [sh for sh in story["shots"] if "hold" not in sh]
+    for sh in story["shots"]:
+        sh["items"] = [it for it in sh["items"] if it["type"] not in ("circle", "arrow", "zoom")]
+    probs = " ".join(check(plan))
+    assert "chưa dừng hình" in probs and "chưa có phân tích" in probs
+
+
+def test_items_must_stay_in_their_shot_and_voice_is_checked():
+    plan = fake.good_plan("vi")
+    plan["stories"][0]["shots"][1]["items"][0]["t"] = [0.5, 2.5]   # dừng hình chỉ 2 giây
+    plan["stories"][0]["shots"][0]["items"][0]["t"] = [2.0, 4.0]   # ra ngoài cảnh play [0, 3]
+    plan["voice"] = "robot, deep"
+    probs = " ".join(check(plan, need_voice=True))
+    assert "kể từ lúc dừng hình" in probs and "giây trong clip gốc" in probs and "robot" in probs
+
+
+def test_schema_rejects_unknown_types():
+    plan = copy.deepcopy(fake.good_plan("vi"))
+    plan["stories"][0]["shots"][0]["items"].append({"type": "draw", "t": [0, 1]})
+    assert schema_problems(plan)

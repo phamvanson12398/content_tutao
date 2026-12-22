@@ -54,7 +54,6 @@ def fonts():
 @pytest.fixture(autouse=True)
 def voices_in_tmp(tmp_path, monkeypatch):
     """Giọng tạo trong lúc test nằm trong thư mục tạm, không ghi vào voices/ của dự án."""
-    import shortsforge.lang as lang_mod
-    monkeypatch.setattr(lang_mod, "ROOT", tmp_path)
-    from shortsforge.tts import FakeEngine
-    FakeEngine.designed.clear()
+    import shortsforge.voice as voice_mod
+    monkeypatch.setattr(voice_mod, "VOICE_DIR", tmp_path / "voices")
+    voice_mod.FakeEngine.calls.clear()
