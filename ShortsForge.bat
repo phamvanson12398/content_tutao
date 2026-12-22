@@ -128,7 +128,7 @@ echo [6/7] Kiem tra font ...
 if errorlevel 1 echo [!] Thieu mot so font. Chay lai file nay khi co mang.
 
 rem ---------------------------------------------------------- 7. Mo giao dien
-echo [7/7] Mo giao dien tai http://127.0.0.1:7860
+echo [7/7] Mo giao dien tai http://127.0.0.1:6868
 echo       Lan dau lam video se tai them model giong doc (vai GB), cho mot chut.
 echo       Dong cua so nay de tat ShortsForge.
 echo.

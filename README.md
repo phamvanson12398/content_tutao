@@ -42,7 +42,7 @@ Bấm đúp **`ShortsForge.bat`**. Lần đầu nó tự cài mọi thứ (10–
 | 4 | Mở cửa sổ **đăng nhập agy** (chỉ lần đầu): đăng nhập Google, đóng cửa sổ đó, bấm phím bất kỳ |
 | 5 | Tạo `.venv`, cài **PyTorch bản CUDA hợp với card** (GTX 10xx như 1080 Ti dùng CUDA 12.6), OmniVoice, Gradio |
 | 6 | Tải font |
-| 7 | Mở giao diện tại `http://127.0.0.1:7860` |
+| 7 | Mở giao diện tại `http://127.0.0.1:6868` |
 
 Cần Windows 10/11 có **winget**, mạng internet và driver NVIDIA mới. Bước nào báo **[LOI]** thì làm theo dòng
 hướng dẫn rồi bấm đúp lại file .bat. Muốn đăng nhập agy lại thì xoá file `.agy_login_ok`.
@@ -51,7 +51,7 @@ hướng dẫn rồi bấm đúp lại file .bat. Muốn đăng nhập agy lại
 
 Bấm đúp **`ChayServer.bat`**: không kiểm tra cài đặt nên mở nhanh. Server lỗi thì tự chạy lại sau 5 giây.
 Sửa phần đầu file để đổi cổng (`SHORTSFORGE_PORT`), tắt tự mở trình duyệt, hoặc đặt `LAN=1` để máy khác /
-điện thoại cùng mạng wifi mở được giao diện tại `http://<IP máy này>:7860` (IP hiện trong cửa sổ).
+điện thoại cùng mạng wifi mở được giao diện tại `http://<IP máy này>:6868` (IP hiện trong cửa sổ).
 
 ## Dùng
 

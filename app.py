@@ -1,4 +1,4 @@
-"""Giao diện ShortsForge. Chạy: python app.py rồi mở http://127.0.0.1:7860"""
+"""Giao diện ShortsForge. Chạy: python app.py rồi mở http://127.0.0.1:6868"""
 from __future__ import annotations
 
 import html
@@ -292,6 +292,6 @@ if __name__ == "__main__":
     kw = {"css": CSS} if "css" in inspect.signature(gr.Blocks.launch).parameters else {}
     # ChayServer.bat đặt các biến này: SHORTSFORGE_HOST=0.0.0.0 để máy khác trong mạng LAN mở được
     host = os.environ.get("SHORTSFORGE_HOST", "127.0.0.1")
-    port = int(os.environ.get("SHORTSFORGE_PORT", "7860"))
+    port = int(os.environ.get("SHORTSFORGE_PORT", "6868"))
     browser = os.environ.get("SHORTSFORGE_BROWSER", "1") != "0"
     build_ui().queue().launch(server_name=host, server_port=port, inbrowser=browser, **kw)

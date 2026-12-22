@@ -6,7 +6,7 @@ title ShortsForge server
 
 rem ================= Cai dat (sua o day) =================
 rem Cong cua giao dien
-set "SHORTSFORGE_PORT=7860"
+set "SHORTSFORGE_PORT=6868"
 rem 0 = chi may nay mo duoc; 1 = may khac / dien thoai cung mang wifi cung mo duoc
 set "LAN=0"
 rem 1 = tu mo trinh duyet khi server chay; 0 = khong mo
