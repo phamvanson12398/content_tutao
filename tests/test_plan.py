@@ -82,3 +82,12 @@ def test_multiple_clips_are_all_used_in_upload_order():
     assert "đúng thứ tự clip" in " ".join(check_plan(plan, clips, VI, 180))
     plan["stories"].reverse()
     assert check_plan(plan, clips, VI, 180) == []
+
+
+def test_music_must_come_from_library():
+    plan = fake.good_plan("vi")
+    assert "thiếu `music`" in " ".join(check_plan(plan, CLIPS, VI, 180, music={"vui"}))
+    plan["stories"][0]["music"] = "rock"
+    assert "không có bài nhạc `rock`" in " ".join(check_plan(plan, CLIPS, VI, 180, music={"vui"}))
+    plan["stories"][0]["music"] = "none"
+    assert check_plan(plan, CLIPS, VI, 180, music={"vui"}) == []

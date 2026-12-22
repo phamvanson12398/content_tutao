@@ -25,6 +25,7 @@ from .fonts import download_fonts, font_ok
 from .frames import grid_frames
 from .lang import Lang, load_lang
 from .media import MediaError, probe, require_ffmpeg
+from .music import catalog_markdown as music_list, library as music_library
 from .plan import timeline, validate, voice_lines
 from .render import Renderer
 from .silhouette import catalog_markdown as icon_list
@@ -138,7 +139,7 @@ def create_job(clips: list[Path], lang_code: str, voice: str, max_sec: int | Non
         voice_rule=("**Bạn tự chọn**: ghi `voice` (mô tả giọng) và `voice_reason` theo STYLE.md mục 8."
                     if voice == AUTO else f"Đã chọn sẵn ({voice}), không ghi `voice`."),
         max_rate=lang.max_rate, unit_label=lang.unit_label, sub_max_chars=lang.sub_max_chars,
-        meme_list=meme_list(), icon_list=icon_list(),
+        meme_list=meme_list(), icon_list=icon_list(), music_list=music_list(),
     ), encoding="utf-8")
     job.log(f"Tạo job {job.id}: {len(names)} clip, ngôn ngữ {lang.code}, giọng {voice}, "
             f"thời lượng {max_sec or 'tự động'}")
@@ -168,7 +169,7 @@ def plan_job(job: Job, settings: dict, progress: Progress) -> dict:
     tries = 0
     while True:
         progress(3, "Đang kiểm tra plan.json…")
-        plan, problems = validate(job.plan_file, clips, lang, limit, need_voice)
+        plan, problems = validate(job.plan_file, clips, lang, limit, need_voice, set(music_library()))
         if not problems:
             break
         tries += 1
@@ -206,7 +207,8 @@ def produce(job: Job, plan: dict, settings: dict, progress: Progress) -> dict:
     voice = locked_voice(lang, design, settings)
     wavs = synth(lines, voice, lang, settings, job.path / "work" / "tts",
                  progress=lambda i, n, text: progress(4, f"Đọc câu {i}/{n}: {text[:60]}"))
-    audio = build_audio(shots, job.path, wavs, lines, settings, job.path / "work" / "audio.wav")
+    audio = build_audio(shots, job.path, wavs, lines, settings, job.path / "work" / "audio.wav",
+                        {k: f for k, (f, _) in music_library().items()})
     (job.path / "out").mkdir(exist_ok=True)
     (job.path / "work" / "voice_lines.json").write_text(json.dumps(lines, ensure_ascii=False, indent=2),
                                                         encoding="utf-8")
@@ -249,7 +251,8 @@ def rerender(job_path: Path, settings: dict, progress: Progress = lambda s, m: N
     """Dựng lại sau khi sửa tay plan.json (không gọi agy). Câu đọc không đổi thì không đọc lại."""
     job = Job(job_path)
     limit = job.config.max_sec or int(settings["max_sec"])
-    plan, problems = validate(job.plan_file, job.clip_lengths(), job.lang, limit, job.config.voice == AUTO)
+    plan, problems = validate(job.plan_file, job.clip_lengths(), job.lang, limit, job.config.voice == AUTO,
+                              set(music_library()))
     if problems:
         raise PipelineError("plan.json còn lỗi:\n" + _bullets(problems))
     return produce(job, plan, settings, progress)

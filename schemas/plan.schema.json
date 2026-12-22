@@ -256,6 +256,10 @@
           "type": "string",
           "description": "Tóm tắt tình huống và ai sai (tiếng Việt)"
         },
+        "music": {
+          "type": "string",
+          "description": "Nhạc nền của câu chuyện: id trong danh sách nhạc ở TASK.md, hoặc \"none\""
+        },
         "crop_x": {
           "type": "number",
           "minimum": 0,

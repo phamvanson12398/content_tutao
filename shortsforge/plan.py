@@ -167,10 +167,11 @@ def _check_talk(where: str, it: dict, t0: float, t1: float) -> list[str]:
 
 
 def check_plan(plan: dict, clips: dict[str, float], lang, max_sec: float | None,
-               need_voice: bool = False) -> list[str]:
+               need_voice: bool = False, music: set[str] | None = None) -> list[str]:
     """Lỗi nội dung của kế hoạch (sau khi đã đúng schema). Viết cho agy đọc và sửa.
 
     clips: {"input/01.mp4": độ dài giây}. lang: gói ngôn ngữ (đo tốc độ đọc).
+    music: id các bài nhạc nền được chọn (None hoặc rỗng = không dùng nhạc nền).
     """
     from .lang import reading_rate
     from .stickers import known as known_sticker
@@ -195,6 +196,13 @@ def check_plan(plan: dict, clips: dict[str, float], lang, max_sec: float | None,
             p.append(f"Câu chuyện {si}: không có clip `{src}`. Dùng một trong: " + ", ".join(f"`{c}`" for c in clips))
             continue
         clip_len = clips[src]
+        if music:
+            pick = story.get("music")
+            if not pick:
+                p.append(f"Câu chuyện {si}: thiếu `music` (nhạc nền hợp không khí, chọn trong danh sách nhạc ở TASK.md, "
+                         "hoặc \"none\").")
+            elif pick != "none" and pick not in music:
+                p.append(f"Câu chuyện {si}: không có bài nhạc `{pick}`. Chọn trong danh sách nhạc ở TASK.md.")
         for k, sh in enumerate(story["shots"], 1):
             where = f"Câu chuyện {si}, cảnh {k}"
             if ("play" in sh) == ("hold" in sh):
@@ -308,7 +316,8 @@ def check_plan(plan: dict, clips: dict[str, float], lang, max_sec: float | None,
     return p
 
 
-def validate(path: Path, clips: dict[str, float], lang, max_sec: float | None, need_voice: bool) -> tuple[dict | None, list[str]]:
+def validate(path: Path, clips: dict[str, float], lang, max_sec: float | None, need_voice: bool,
+             music: set[str] | None = None) -> tuple[dict | None, list[str]]:
     try:
         plan = load_plan(path)
     except PlanError as e:
@@ -316,4 +325,4 @@ def validate(path: Path, clips: dict[str, float], lang, max_sec: float | None, n
     probs = schema_problems(plan)
     if probs:
         return plan, ["Sai định dạng (schemas/plan.schema.json):"] + probs
-    return plan, check_plan(plan, clips, lang, max_sec, need_voice)
+    return plan, check_plan(plan, clips, lang, max_sec, need_voice, music)

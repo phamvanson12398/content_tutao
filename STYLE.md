@@ -109,3 +109,8 @@ Kênh giao thông phân tích thường hợp `male, middle-aged, low pitch` (ch
   không vượt mức tối đa trong TASK.md. Câu dài thì tách làm hai hoặc kéo dài `t`.
 - Lời dẫn không chồng nhau, và không chồng lên `talk`.
 - Câu dẫn đọc xong rồi mới hết cảnh: không để một câu vắt qua hai cảnh.
+
+## 10. Nhạc nền
+Mỗi câu chuyện chọn một bài (`music`) trong thư viện nhạc của kênh, hợp không khí: căng thẳng / hồi hộp cho va chạm,
+cãi nhau; tò mò cho tình huống khó hiểu; vui nhộn cho chuyện hài; nhẹ nhàng cho chuyện tử tế. Nhạc chỉ làm nền,
+code tự để nhỏ và hạ thêm khi có lời đọc. Câu chuyện liền nhau cùng không khí thì giữ cùng bài.

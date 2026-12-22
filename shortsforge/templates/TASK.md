@@ -37,6 +37,11 @@ $icon_list
 ## Meme (`sticker`)
 $meme_list
 
+## Nhạc nền (`music` của mỗi câu chuyện)
+Chọn bài hợp không khí câu chuyện (căng thẳng khi va chạm, nhẹ nhàng khi tình huống hài, …). Nhạc luôn để nhỏ dưới
+lời đọc. Các câu chuyện liền nhau cùng không khí thì dùng cùng bài để nhạc chạy liền mạch.
+$music_list
+
 ## Ví dụ `plan.json` (rút gọn, giá trị chỉ minh hoạ)
 ```json
 {
@@ -47,6 +52,7 @@ $meme_list
     {
       "source": "input/01_clip.mp4", "emoji": "🚗", "title1": "...", "title2": "...",
       "summary": "Tài xế không thấy dây câu quăng ngang đường; lỗi chính ở người câu cá.",
+      "music": "none",
       "crop_x": 0.5,
       "shots": [
         {"play": [3.0, 11.9], "items": [

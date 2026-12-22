@@ -37,7 +37,8 @@ DEFAULTS: dict = {
     },
     "asr": {"enabled": True, "model": "openai/whisper-large-v3-turbo", "device": ""},
     "render": {"encoder": "libx264", "preset": "fast", "crf": 18, "bitrate": "12M"},
-    "audio": {"source_gain_db": 0, "duck_db": -14, "voice_gain_db": 0, "loudness_lufs": -14},
+    "audio": {"source_gain_db": 0, "duck_db": -14, "voice_gain_db": 0, "music_db": -14, "music_duck_db": -8,
+              "loudness_lufs": -14},
 }
 
 

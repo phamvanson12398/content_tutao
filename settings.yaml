@@ -35,4 +35,6 @@ audio:
   source_gain_db: 0            # tiếng gốc của clip
   duck_db: -14                 # tiếng gốc hạ bấy nhiêu dB khi có lời đọc
   voice_gain_db: 0             # lời đọc
+  music_db: -14                # nhạc nền nhỏ hơn giọng đọc chừng này dB (số càng âm càng nhỏ)
+  music_duck_db: -8            # nhạc nền hạ thêm chừng này dB khi có lời đọc
   loudness_lufs: -14           # âm lượng chuẩn của video xuất ra

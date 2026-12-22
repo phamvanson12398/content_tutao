@@ -10,6 +10,7 @@ phong cách video tổng hợp giao thông mẫu (kênh Hàn):
 - **Cảnh hội thoại:** nền mờ, bong bóng đen chỉ vào người đang nói, **hình bóng người** (cảnh sát, đàn ông,
   phụ nữ) cho người không có trong hình, như cảnh gọi cảnh sát trong video mẫu.
 - Meme, chữ tượng thanh, làm mờ mặt người và biển số.
+- **Nhạc nền** hợp không khí từng câu chuyện, để nhỏ dưới lời đọc.
 
 ## Cách hoạt động
 
@@ -63,6 +64,12 @@ thì không đọc lại. Xem nhanh một khung: `python cli.py still jobs/<job>
 khoá giọng đó (`voices/designs/`), để mọi câu và mọi video sau cùng một người đọc.
 Từ dùng được: male / female; child, teenager, young adult, middle-aged, elderly; very low pitch … very high
 pitch; whisper; … accent (chỉ tiếng Anh).
+
+**Nhạc nền:** chép các file nhạc (mp3, wav, m4a…) vào `assets/bgm/` và ghi mô tả không khí từng bài trong
+`assets/bgm/bgm.yaml` (có sẵn ví dụ). agy chọn bài hợp từng câu chuyện (căng thẳng, tò mò, vui nhộn, nhẹ nhàng).
+Nhạc luôn để nhỏ dưới lời đọc và tự hạ thêm khi có lời đọc; chỉnh độ to bằng `audio.music_db` và
+`audio.music_duck_db` trong `settings.yaml` (số càng âm càng nhỏ). Thư mục trống thì video không có nhạc nền.
+Chỉ dùng nhạc bạn có quyền dùng, ví dụ YouTube Audio Library.
 
 **Hình bóng người riêng:** đặt PNG nền trong suốt vào `assets/silhouettes/<tên>.png` (ví dụ `police.png` để
 thay hình cảnh sát có sẵn). **Meme riêng:** đặt ảnh / GIF vào `assets/memes/` và ghi mô tả trong

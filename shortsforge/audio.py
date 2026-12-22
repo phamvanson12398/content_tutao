@@ -45,8 +45,44 @@ def duck_gain(voice: np.ndarray, duck_db: float, attack: float = 0.06, release: 
     return np.interp(np.arange(len(voice)), np.arange(n) * hop, g).astype(np.float32)
 
 
+def music_track(shots: list[Shot], tracks: dict[str, Path], n: int) -> np.ndarray:
+    """Nhạc nền theo từng câu chuyện (lặp nếu ngắn), mờ dần ở chỗ đổi bài; cùng bài thì phát tiếp, không lại từ đầu.
+    Mỗi bài được đưa về cùng độ to (RMS −20 dBFS) trước khi hạ âm lượng."""
+    track = np.zeros((n, 2), np.float32)
+    runs: list[list] = []  # [id, out0, out1]
+    for sh in shots:
+        mid = sh.story.get("music")
+        if runs and runs[-1][0] == mid:
+            runs[-1][2] = sh.out1
+        else:
+            runs.append([mid, sh.out0, sh.out1])
+    cache: dict[str, np.ndarray] = {}
+    pos: dict[str, int] = {}
+    for i, (mid, o0, o1) in enumerate(runs):
+        if not mid or mid not in tracks:
+            continue
+        if mid not in cache:
+            a = decode(tracks[mid])
+            rms = float(np.sqrt(np.mean(a ** 2))) if a.size else 0.0
+            cache[mid] = a * (0.1 / rms) if rms > 1e-5 else a
+        a = cache[mid]
+        if len(a) == 0:
+            continue
+        s0, s1 = int(o0 * SR), min(n, int(o1 * SR))
+        idx = (pos.get(mid, 0) + np.arange(s1 - s0)) % len(a)
+        seg = a[idx].copy()
+        pos[mid] = int(idx[-1]) + 1 if len(idx) else pos.get(mid, 0)
+        fade = min(len(seg) // 2, SR)
+        if fade:
+            ramp = np.linspace(0, 1, fade, dtype=np.float32)[:, None]
+            seg[:fade] *= ramp
+            seg[-fade:] *= ramp[::-1]
+        track[s0:s1] += seg
+    return track
+
+
 def build_audio(shots: list[Shot], clips_dir: Path, voice_wavs: dict[int, Path], lines: list[dict],
-                settings: dict, out: Path) -> Path:
+                settings: dict, out: Path, music: dict[str, Path] | None = None) -> Path:
     cfg = settings["audio"]
     total = shots[-1].out1
     n = int(round(total * SR))
@@ -92,6 +128,10 @@ def build_audio(shots: list[Shot], clips_dir: Path, voice_wavs: dict[int, Path],
 
     gain = duck_gain(voice_track, float(cfg["duck_db"]))[:, None]
     mix = src_track * _db(float(cfg["source_gain_db"])) * gain + voice_track * _db(float(cfg["voice_gain_db"]))
+    if music:
+        bgm = music_track(shots, music, n)
+        if bgm.any():
+            mix += bgm * _db(float(cfg["music_db"])) * duck_gain(voice_track, float(cfg["music_duck_db"]))[:, None]
     peak = float(np.max(np.abs(mix))) if mix.size else 0.0
     if peak > 0.99:
         mix *= 0.99 / peak

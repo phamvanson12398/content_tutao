@@ -1,0 +1,9 @@
+# Mô tả từng bài nhạc nền để agy chọn bài hợp không khí câu chuyện.
+# Tên bên trái = tên file nhạc trong thư mục này, không có đuôi (.mp3, .wav, .m4a, ...).
+# Bài không có mô tả thì agy chỉ thấy tên file, nên đặt tên file dễ hiểu.
+# Chỉ dùng nhạc bạn có quyền dùng (ví dụ YouTube Audio Library, nhạc đã mua bản quyền).
+#
+# cang_thang: "căng thẳng, hồi hộp, trống trầm (va chạm, cãi nhau)"
+# to_mo: "tò mò, bí ẩn (tình huống khó hiểu, hỏi người xem)"
+# vui_nhon: "vui nhộn, tinh nghịch (chuyện hài, meme)"
+# nhe_nhang: "nhẹ nhàng, ấm áp (chuyện tử tế, kết thúc có hậu)"

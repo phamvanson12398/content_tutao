@@ -48,6 +48,11 @@ def main() -> None:
     if task.exists() and '"lang": "' in task.read_text(encoding="utf-8"):
         lang = task.read_text(encoding="utf-8").split('"lang": "')[1].split('"')[0]
     plan = good_plan(lang)
+    if task.exists() and "## Nhạc nền" in task.read_text(encoding="utf-8"):
+        sec = task.read_text(encoding="utf-8").split("## Nhạc nền")[1]
+        ids = [l.split("`")[1] for l in sec.splitlines() if l.startswith("- `")]
+        if ids and ids[0] != "none":
+            plan["stories"][0]["music"] = ids[0]
     clips = sorted(f"input/{c.name}" for c in Path("input").glob("*.mp4")) if Path("input").exists() else []
     if len(clips) > 1:  # mỗi clip một câu chuyện, theo thứ tự
         import copy

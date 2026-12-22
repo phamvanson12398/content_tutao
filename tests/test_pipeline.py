@@ -59,3 +59,23 @@ def test_multiple_clips_are_joined_in_order(clip, tmp_path, settings):
     plan = json.loads(res["job"].plan_file.read_text(encoding="utf-8"))
     assert [s["source"] for s in plan["stories"]] == ["input/01_clip.mp4", "input/02_second.mp4"]
     assert abs(probe(res["video"])["duration"] - 31.0) < 0.3
+
+
+def test_background_music_is_quiet_and_ducked(clip, tmp_path, settings, monkeypatch):
+    import subprocess
+    import shortsforge.music as music
+    bgm = tmp_path / "bgm"
+    bgm.mkdir()
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=880:duration=4",
+                    str(bgm / "cang_thang.wav")], check=True)
+    (bgm / "bgm.yaml").write_text('cang_thang: "căng thẳng, hồi hộp"\n', encoding="utf-8")
+    monkeypatch.setattr(music, "BGM_DIR", bgm)
+    res = run([clip], "vi", "auto", None, settings)
+    job = res["job"]
+    assert "`cang_thang`: căng thẳng, hồi hộp" in (job.path / "TASK.md").read_text(encoding="utf-8")
+    plan = json.loads(job.plan_file.read_text(encoding="utf-8"))
+    assert plan["stories"][0]["music"] == "cang_thang"
+    audio, sr = sf.read(job.path / "work" / "audio.wav")
+    # dừng hình không lời (4.92–4.99 s): chỉ còn nhạc nền, nhỏ
+    quiet = np.sqrt(np.mean(audio[int(4.92 * sr):int(4.99 * sr)] ** 2))
+    assert 0.005 < quiet < 0.05

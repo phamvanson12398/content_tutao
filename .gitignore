@@ -14,3 +14,6 @@ assets/emoji/
 assets/memes/*
 !assets/memes/.gitkeep
 !assets/memes/memes.yaml
+assets/bgm/*
+!assets/bgm/.gitkeep
+!assets/bgm/bgm.yaml
