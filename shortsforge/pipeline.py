@@ -156,17 +156,12 @@ def _agy(job: Job, settings: dict, prompt: str, progress: Progress) -> None:
             on_output=lambda chunk: progress(0, chunk))
 
 
-def plan_job(job: Job, settings: dict, progress: Progress) -> dict:
-    """agy viết plan.json; code kiểm tra và gửi sửa tới khi đúng."""
+def _check_loop(job: Job, settings: dict, progress: Progress) -> dict:
+    """Kiểm tra plan.json; còn lỗi thì gửi agy sửa, tối đa agy.retries lần."""
     lang = job.lang
     clips = job.clip_lengths()
     limit = job.config.max_sec or int(settings["max_sec"])
     need_voice = job.config.voice == AUTO
-    progress(2, "Đang nghe lời thoại trong clip…")
-    transcribe_clips(job, settings, log=lambda m: (job.log(m), progress(0, m + "\n")))
-    progress(2, "agy đang xem clip, phân tích tình huống và viết kế hoạch…")
-    job.plan_file.unlink(missing_ok=True)
-    _agy(job, settings, "Đọc file TASK.md trong thư mục hiện tại và làm đúng, đủ mọi yêu cầu trong đó.", progress)
     tries = 0
     while True:
         progress(3, "Đang kiểm tra plan.json…")
@@ -181,6 +176,17 @@ def plan_job(job: Job, settings: dict, progress: Progress) -> dict:
         (job.path / "FIX.md").write_text(_template("FIX.md", lang_name=lang.agy_name, problems=_bullets(problems)),
                                          encoding="utf-8")
         _agy(job, settings, "Đọc file FIX.md trong thư mục hiện tại và sửa plan.json đúng như yêu cầu.", progress)
+    return plan
+
+
+def plan_job(job: Job, settings: dict, progress: Progress) -> dict:
+    """agy viết plan.json; code kiểm tra và gửi sửa tới khi đúng."""
+    progress(2, "Đang nghe lời thoại trong clip…")
+    transcribe_clips(job, settings, log=lambda m: (job.log(m), progress(0, m + "\n")))
+    progress(2, "agy đang xem clip, phân tích tình huống và viết kế hoạch…")
+    job.plan_file.unlink(missing_ok=True)
+    _agy(job, settings, "Đọc file TASK.md trong thư mục hiện tại và làm đúng, đủ mọi yêu cầu trong đó.", progress)
+    plan = _check_loop(job, settings, progress)
     kinds: dict[str, int] = {}
     for st in plan["stories"]:
         for sh in st["shots"]:
@@ -190,7 +196,7 @@ def plan_job(job: Job, settings: dict, progress: Progress) -> dict:
     msg = (f"{len(plan['stories'])} câu chuyện, {kinds.get('hold', 0)} lần dừng hình, "
            f"{sum(kinds.get(k, 0) for k in ('circle', 'arrow', 'zoom'))} khoanh/mũi tên/zoom, "
            f"{kinds.get('narration', 0)} câu dẫn, {kinds.get('talk', 0)} cảnh hội thoại")
-    if need_voice:
+    if job.config.voice == AUTO:
         msg += f". Giọng AI chọn: {plan['voice']}"
     job.log(msg)
     progress(3, msg)
@@ -256,4 +262,35 @@ def rerender(job_path: Path, settings: dict, progress: Progress = lambda s, m: N
                               set(music_library()))
     if problems:
         raise PipelineError("plan.json còn lỗi:\n" + _bullets(problems))
+    return produce(job, plan, settings, progress)
+
+
+def revise(job_path: Path, feedback: str, settings: dict, progress: Progress = lambda s, m: None) -> dict:
+    """Sửa tiếp theo góp ý: agy sửa plan.json của job này theo góp ý, code kiểm tra rồi dựng lại.
+    Câu đọc không đổi thì không đọc lại. Bản trước được giữ ở plan.vN.json; agy làm hỏng thì trả lại bản trước."""
+    feedback = feedback.strip()
+    if not feedback:
+        raise PipelineError("Hãy viết góp ý trước khi bấm Sửa tiếp.")
+    job = Job(job_path)
+    if not job.plan_file.exists():
+        raise PipelineError(f"Không thấy plan.json trong {job.path}.")
+    n = 1
+    while (job.path / f"plan.v{n}.json").exists():
+        n += 1
+    backup = job.path / f"plan.v{n}.json"
+    shutil.copy(job.plan_file, backup)
+    history = job.path / "feedback.md"
+    old = history.read_text(encoding="utf-8") if history.exists() else ""
+    history.write_text(old + f"\n## Lần {n} ({datetime.now():%Y-%m-%d %H:%M})\n{feedback}\n", encoding="utf-8")
+    job.log(f"Góp ý lần {n}: {feedback}")
+    (job.path / "REVISE.md").write_text(_template(
+        "REVISE.md", lang_name=job.lang.agy_name, feedback=feedback,
+        history=old.strip() or "(chưa có)"), encoding="utf-8")
+    progress(2, f"agy đang sửa theo góp ý (lần {n})…")
+    _agy(job, settings, "Đọc file REVISE.md trong thư mục hiện tại và sửa plan.json đúng như góp ý.", progress)
+    try:
+        plan = _check_loop(job, settings, progress)
+    except PipelineError:
+        shutil.copy(backup, job.plan_file)
+        raise
     return produce(job, plan, settings, progress)

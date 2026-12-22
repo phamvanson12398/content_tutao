@@ -5,7 +5,7 @@ import numpy as np
 import soundfile as sf
 
 from shortsforge.media import probe
-from shortsforge.pipeline import rerender, run
+from shortsforge.pipeline import PipelineError, rerender, revise, run
 from shortsforge.voice import FakeEngine
 
 
@@ -79,3 +79,23 @@ def test_background_music_is_quiet_and_ducked(clip, tmp_path, settings, monkeypa
     # dừng hình không lời (4.92–4.99 s): chỉ còn nhạc nền, nhỏ
     quiet = np.sqrt(np.mean(audio[int(4.92 * sr):int(4.99 * sr)] ** 2))
     assert 0.005 < quiet < 0.05
+
+
+def test_revise_from_feedback(clip, settings, monkeypatch):
+    import pytest
+    job = run([clip], "vi", "auto", None, settings)["job"]
+    FakeEngine.calls.clear()
+    res = revise(job.path, "Câu đầu viết lại cho tự nhiên hơn", settings)
+    assert res["video"].exists()
+    assert [c[1] for c in FakeEngine.calls if c[0] == "say"] == ["Chiếc xe đang chạy vào đường ven sông"]
+    assert "Câu đầu viết lại" in (job.path / "REVISE.md").read_text(encoding="utf-8")
+    assert (job.path / "plan.v1.json").exists() and "Lần 1" in (job.path / "feedback.md").read_text(encoding="utf-8")
+
+    # agy sửa hỏng mà không sửa được: trả lại bản trước
+    monkeypatch.setenv("FAKE_AGY_MODE", "break_revise")
+    settings["agy"]["retries"] = 0
+    before = job.plan_file.read_text(encoding="utf-8")
+    with pytest.raises(PipelineError):
+        revise(job.path, "Bỏ hết dừng hình", settings)
+    assert job.plan_file.read_text(encoding="utf-8") == before
+    assert "Lần 1" in (job.path / "REVISE.md").read_text(encoding="utf-8")  # góp ý cũ gửi kèm

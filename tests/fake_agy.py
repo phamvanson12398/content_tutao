@@ -48,6 +48,14 @@ def main() -> None:
     task = Path("TASK.md")
     if task.exists() and '"lang": "' in task.read_text(encoding="utf-8"):
         lang = task.read_text(encoding="utf-8").split('"lang": "')[1].split('"')[0]
+    if "REVISE.md" in prompt:  # sửa theo góp ý: đổi câu dẫn đầu tiên
+        plan = json.loads(Path("plan.json").read_text(encoding="utf-8"))
+        if os.environ.get("FAKE_AGY_MODE") == "break_revise":
+            plan["stories"][0]["shots"] = [sh for sh in plan["stories"][0]["shots"] if "hold" not in sh]
+        else:
+            plan["stories"][0]["shots"][0]["items"][0]["text"] = "Chiếc xe đang chạy vào đường ven sông"
+        Path("plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+        return
     plan = good_plan(lang)
     if task.exists() and "## Nhạc nền" in task.read_text(encoding="utf-8"):
         sec = task.read_text(encoding="utf-8").split("## Nhạc nền")[1]

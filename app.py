@@ -15,7 +15,7 @@ import gradio as gr
 
 from shortsforge.config import ROOT, load_settings
 from shortsforge.lang import list_langs, load_lang
-from shortsforge.pipeline import AUTO, STEPS, rerender, run
+from shortsforge.pipeline import AUTO, STEPS, rerender, revise, run
 
 SETTINGS = load_settings()
 LANGS = {l.code: l for l in list_langs()}
@@ -133,6 +133,21 @@ def on_rerender(job_path):
                 str(res["ok"]["video"]), files_of(job_path)
 
 
+def on_revise(job_path, feedback):
+    if not job_path or not Path(job_path).exists():
+        raise gr.Error("Chưa có video để sửa. Tạo video trước, hoặc dán đường dẫn thư mục job.")
+    if not (feedback or "").strip():
+        raise gr.Error("Hãy viết góp ý trước, ví dụ: đoạn giây 20 phân tích kỹ hơn, vòng tròn lệch sang phải.")
+    for kind, text, el, log, res in _work(revise, Path(job_path), feedback, SETTINGS):
+        if kind == "run":
+            yield status("run", text, el), log, None, [], feedback
+        elif kind == "fail":
+            yield status("fail", "Lỗi: " + text.splitlines()[0], el), log + "\n\nLỖI:\n" + text, None, [], feedback
+        else:
+            yield status("ok", f"Đã sửa theo góp ý ({res['ok']['duration']:.0f} giây). Còn gì thì góp ý tiếp.", el), \
+                log, str(res["ok"]["video"]), files_of(job_path), ""
+
+
 def build_ui() -> gr.Blocks:
     first = "vi" if "vi" in LANGS else next(iter(LANGS))
     copy_kw = {"buttons": ["copy"]} if "buttons" in inspect.signature(gr.Textbox.__init__).parameters \
@@ -155,6 +170,11 @@ def build_ui() -> gr.Blocks:
                 video = gr.Video(label="Kết quả", height=640)
                 out_files = gr.File(label="Tải về", file_count="multiple")
                 notes = gr.Markdown()
+                feedback = gr.Textbox(label="Góp ý để sửa tiếp", lines=4,
+                                      placeholder="Ví dụ: giây 20 dừng lại phân tích kỹ hơn; vòng tròn ở giây 35 lệch, "
+                                                  "phải khoanh chiếc xe máy; phụ đề gốc ở góc trên chưa mờ; giọng đọc "
+                                                  "chậm lại.")
+                fix = gr.Button("Sửa tiếp theo góp ý", variant="primary")
                 with gr.Accordion("Sửa tay rồi dựng lại", open=False):
                     gr.Markdown("Mở `plan.json` trong thư mục job, sửa chữ / mốc giây / toạ độ, lưu lại rồi bấm "
                                 "Dựng lại. Không gọi lại agy; câu đọc không đổi thì không đọc lại.")
@@ -164,6 +184,7 @@ def build_ui() -> gr.Blocks:
         ui.load(voice_choices, lang, voice)
         go.click(on_run, [files, lang, voice, duration], [state, log, video, out_files, notes, job_path])
         again.click(on_rerender, [job_path], [state, log, video, out_files])
+        fix.click(on_revise, [job_path, feedback], [state, log, video, out_files, feedback])
     return ui
 
 

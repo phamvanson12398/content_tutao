@@ -2,6 +2,7 @@
 
   python cli.py run clip1.mp4 clip2.mp4 --lang vi [--voice "male, middle-aged, low pitch"] [--max 120]
   python cli.py rerender jobs/20261222-101500      # dựng lại sau khi sửa tay plan.json
+  python cli.py revise jobs/20261222-101500 "giây 20 phân tích kỹ hơn"   # agy sửa theo góp ý rồi dựng lại
   python cli.py check jobs/20261222-101500         # chỉ kiểm tra plan.json
   python cli.py still jobs/20261222-101500 12.5    # xuất một khung hình ở giây 12.5 để xem nhanh
 """
@@ -12,7 +13,7 @@ import sys
 from pathlib import Path
 
 from shortsforge.config import FONT_DIR, load_settings
-from shortsforge.pipeline import AUTO, Job, rerender, run
+from shortsforge.pipeline import AUTO, Job, rerender, revise, run
 
 
 def _progress(n: int, msg: str) -> None:
@@ -32,6 +33,9 @@ def main(argv=None) -> int:
     r.add_argument("--max", type=int, default=None, help="giây tối đa (bỏ trống = tự động)")
     for name in ("rerender", "check"):
         sub.add_parser(name).add_argument("job", type=Path)
+    v = sub.add_parser("revise")
+    v.add_argument("job", type=Path)
+    v.add_argument("feedback")
     s = sub.add_parser("still")
     s.add_argument("job", type=Path)
     s.add_argument("t", type=float)
@@ -43,6 +47,9 @@ def main(argv=None) -> int:
         print(f"\nXong: {res['video']}")
     elif a.cmd == "rerender":
         res = rerender(a.job, settings, _progress)
+        print(f"\nXong: {res['video']}")
+    elif a.cmd == "revise":
+        res = revise(a.job, a.feedback, settings, _progress)
         print(f"\nXong: {res['video']}")
     else:
         from shortsforge.plan import timeline, validate

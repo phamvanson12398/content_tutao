@@ -65,6 +65,13 @@ Sửa phần đầu file để đổi cổng (`SHORTSFORGE_PORT`), tắt tự m�
 
 Kết quả trong `jobs/<thời gian>/out/`: `final.mp4`, `thumbnail.jpg`, `publish.txt` (tiêu đề, mô tả, hashtag).
 
+**Góp ý để sửa tiếp:** xem video xong, gõ góp ý vào ô **Góp ý để sửa tiếp** rồi bấm **Sửa tiếp theo góp ý**,
+ví dụ: *"giây 20 dừng lại phân tích kỹ hơn; vòng tròn ở giây 35 phải khoanh chiếc xe máy; phụ đề gốc ở góc trên
+chưa mờ"*. agy sửa `plan.json` của chính video đó, code kiểm tra rồi dựng lại; câu đọc không đổi thì không đọc lại.
+Góp ý bao nhiêu lần cũng được: các góp ý trước được gửi kèm để agy không làm hỏng lại. Bản trước mỗi lần sửa được
+giữ ở `plan.v1.json`, `plan.v2.json`…; agy sửa hỏng thì tool tự trả lại bản trước. Dòng lệnh:
+`python cli.py revise jobs/<job> "góp ý"`.
+
 **Sửa tay:** mở `jobs/<job>/plan.json`, sửa chữ, mốc giây hoặc toạ độ, lưu lại, rồi bấm **Dựng lại từ
 plan.json** trong giao diện (hoặc `python cli.py rerender jobs/<job>`). Không gọi lại agy; câu đọc không đổi
 thì không đọc lại. Xem nhanh một khung: `python cli.py still jobs/<job> 12.5`.
