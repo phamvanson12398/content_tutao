@@ -48,6 +48,15 @@ def main() -> None:
     if task.exists() and '"lang": "' in task.read_text(encoding="utf-8"):
         lang = task.read_text(encoding="utf-8").split('"lang": "')[1].split('"')[0]
     plan = good_plan(lang)
+    clips = sorted(f"input/{c.name}" for c in Path("input").glob("*.mp4")) if Path("input").exists() else []
+    if len(clips) > 1:  # mỗi clip một câu chuyện, theo thứ tự
+        import copy
+        base = plan["stories"][0]
+        plan["stories"] = []
+        for c in clips:
+            st = copy.deepcopy(base)
+            st["source"] = c
+            plan["stories"].append(st)
     if os.environ.get("FAKE_AGY_MODE") == "bad_first" and "FIX.md" not in prompt:
         story = plan["stories"][0]
         story["shots"] = [sh for sh in story["shots"] if "hold" not in sh]

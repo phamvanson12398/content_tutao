@@ -141,7 +141,7 @@ def build_ui() -> gr.Blocks:
                     "OmniVoice lồng giọng, ShortsForge tự dựng.")
         with gr.Row():
             with gr.Column(scale=1):
-                files = gr.File(label="Clip nguồn (thả một hoặc nhiều clip)", file_count="multiple",
+                files = gr.File(label="Clip nguồn (nhiều clip thì dựng từng clip rồi nối theo thứ tự trong ô này)", file_count="multiple",
                                 file_types=["video"])
                 lang = gr.Dropdown([(l.name, l.code) for l in LANGS.values()], value=first, label="Ngôn ngữ video")
                 voice = gr.Dropdown(label="Giọng đọc", allow_custom_value=True,

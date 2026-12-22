@@ -16,7 +16,12 @@ nghe, có thể sai chữ) nếu có. Ghi lại:
 Ảnh `work/frames/<clip>/t0012.00.jpg` là khung ở giây 12, có lưới 0.1 để đọc toạ độ (0,0 = góc trên trái,
 (1,1) = góc dưới phải **của khung gốc**). Cần chính xác hơn thì tự trích khung bằng ffmpeg vào `work/`.
 
-## 2. Mỗi câu chuyện là một chuỗi cảnh
+## 2. Nhiều clip
+Người dùng tải nhiều clip thì **dựng từng clip rồi nối theo đúng thứ tự** (clip 1 → clip 2 → ...). Mỗi clip có
+ít nhất một câu chuyện; không bỏ clip, không đảo thứ tự. Clip dài có thể tách thành nhiều câu chuyện liền nhau.
+Thiếu thời lượng thì cắt ngắn từng câu chuyện, không bỏ hẳn clip.
+
+## 2b. Mỗi câu chuyện là một chuỗi cảnh
 - `{"play": [a, b]}`: phát đoạn a → b giây của clip gốc (tiếng gốc giữ nguyên).
 - `{"play": [a, b], "speed": 0.6}`: chiếu chậm (tắt tiếng gốc, hiện nhãn REPLAY).
 - `{"hold": x, "dur": 3}`: **dừng hình** tại giây x trong 3 giây để phân tích (hiện nút ⏸, chớp trắng).

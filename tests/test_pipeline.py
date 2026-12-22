@@ -49,3 +49,13 @@ def test_agy_is_asked_to_fix(clip, settings, monkeypatch):
     log = (res["job"].path / "logs" / "job.log").read_text(encoding="utf-8")
     assert "quá nhanh" in log and "dừng hình" in log
     assert (res["job"].path / "FIX.md").exists()
+
+
+def test_multiple_clips_are_joined_in_order(clip, tmp_path, settings):
+    import shutil
+    second = tmp_path / "second.mp4"
+    shutil.copy(clip, second)
+    res = run([clip, second], "vi", "auto", None, settings)
+    plan = json.loads(res["job"].plan_file.read_text(encoding="utf-8"))
+    assert [s["source"] for s in plan["stories"]] == ["input/01_clip.mp4", "input/02_second.mp4"]
+    assert abs(probe(res["video"])["duration"] - 31.0) < 0.3

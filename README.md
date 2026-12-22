@@ -45,7 +45,8 @@ hướng dẫn rồi bấm đúp lại file .bat. Muốn đăng nhập agy lại
 
 ## Dùng
 
-1. Kéo thả một hoặc nhiều clip.
+1. Kéo thả một hoặc nhiều clip. Nhiều clip thì tool dựng từng clip rồi nối theo đúng thứ tự trong ô tải lên
+   (clip 1 → clip 2 → ...), không bỏ clip nào.
 2. Chọn **ngôn ngữ video** (Việt, Hàn, Anh, Nhật, Trung).
 3. Chọn **giọng đọc**: *Tự động* (agy chọn theo nội dung), giọng Nam / Nữ có sẵn, hoặc gõ mô tả giọng, ví dụ
    `male, young adult, moderate pitch`.

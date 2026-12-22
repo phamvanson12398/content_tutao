@@ -289,6 +289,18 @@ def check_plan(plan: dict, clips: dict[str, float], lang, max_sec: float | None,
             p.append(f"{name}: chưa có cảnh hội thoại (`talk`). Dựng lại lời người trong clip (bong bóng chỉ vào "
                      "người nói, hình bóng cho người không có trong hình), STYLE.md mục 5.")
 
+    # nhiều clip: dùng hết, nối theo đúng thứ tự tải lên (clip 1 → clip 2 → ...)
+    order = list(clips)
+    used = [st["source"] for st in plan["stories"] if st["source"] in clips]
+    missing = [c for c in order if c not in used]
+    if missing:
+        p.append("Chưa dùng clip: " + ", ".join(f"`{c}`" for c in missing) + ". Mỗi clip phải có ít nhất một "
+                 "câu chuyện; video nối các clip theo thứ tự.")
+    idx = [order.index(c) for c in used]
+    if any(b < a for a, b in zip(idx, idx[1:])):
+        p.append("Các câu chuyện phải theo đúng thứ tự clip: hết câu chuyện của `" + order[0] + "` rồi mới tới clip sau "
+                 "(đang: " + " → ".join(f"`{c}`" for c in used) + ").")
+
     total = duration(timeline(plan))
     if max_sec and total > max_sec + 0.5:
         p.append(f"Video sẽ dài {_n(total)} giây, vượt giới hạn {max_sec:.0f} giây. Bỏ bớt đoạn chết hoặc câu chuyện "

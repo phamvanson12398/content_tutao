@@ -10,7 +10,8 @@ theo kế hoạch của bạn. Kế hoạch càng chi tiết thì video càng gi
 - **Thời lượng:** $duration_rule
 - **Giọng đọc:** $voice_rule
 - **Tốc độ đọc tối đa:** $max_rate $unit_label/giây. Phụ đề tối đa $sub_max_chars ký tự/dòng.
-- **Clip:**
+- **Clip** (dùng **hết** các clip, video nối **theo đúng thứ tự này**: các câu chuyện của clip 1 trước, rồi
+  clip 2, ...; mỗi clip ít nhất một câu chuyện):
 $clip_list
 - Ảnh từng giây có lưới toạ độ: `work/frames/<tên clip>/tSSSS.SS.jpg`.
 - Lời thoại kèm mốc giây (máy nghe, nếu có): `work/transcripts/<tên clip>.txt`.

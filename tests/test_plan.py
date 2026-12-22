@@ -69,3 +69,16 @@ def test_schema_rejects_unknown_types():
     plan = copy.deepcopy(fake.good_plan("vi"))
     plan["stories"][0]["shots"][0]["items"].append({"type": "draw", "t": [0, 1]})
     assert schema_problems(plan)
+
+
+def test_multiple_clips_are_all_used_in_upload_order():
+    plan = fake.good_plan("vi")
+    clips = {"input/01_clip.mp4": 8.0, "input/02_b.mp4": 8.0}
+    probs = " ".join(check_plan(plan, clips, VI, 180))
+    assert "Chưa dùng clip: `input/02_b.mp4`" in probs
+    second = copy.deepcopy(plan["stories"][0])
+    second["source"] = "input/02_b.mp4"
+    plan["stories"].insert(0, second)  # clip 2 đứng trước clip 1: sai thứ tự
+    assert "đúng thứ tự clip" in " ".join(check_plan(plan, clips, VI, 180))
+    plan["stories"].reverse()
+    assert check_plan(plan, clips, VI, 180) == []
