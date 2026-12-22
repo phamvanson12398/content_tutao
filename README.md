@@ -44,6 +44,12 @@ Bấm đúp **`ShortsForge.bat`**. Lần đầu nó tự cài mọi thứ (10–
 Cần Windows 10/11 có **winget**, mạng internet và driver NVIDIA mới. Bước nào báo **[LOI]** thì làm theo dòng
 hướng dẫn rồi bấm đúp lại file .bat. Muốn đăng nhập agy lại thì xoá file `.agy_login_ok`.
 
+### Chỉ mở server (sau khi đã cài)
+
+Bấm đúp **`ChayServer.bat`**: không kiểm tra cài đặt nên mở nhanh. Server lỗi thì tự chạy lại sau 5 giây.
+Sửa phần đầu file để đổi cổng (`SHORTSFORGE_PORT`), tắt tự mở trình duyệt, hoặc đặt `LAN=1` để máy khác /
+điện thoại cùng mạng wifi mở được giao diện tại `http://<IP máy này>:7860` (IP hiện trong cửa sổ).
+
 ## Dùng
 
 1. Kéo thả một hoặc nhiều clip. Nhiều clip thì tool dựng từng clip rồi nối theo đúng thứ tự trong ô tải lên

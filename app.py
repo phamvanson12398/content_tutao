@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import inspect
+import os
 import queue
 import threading
 import time
@@ -168,4 +169,8 @@ def build_ui() -> gr.Blocks:
 
 if __name__ == "__main__":
     kw = {"css": CSS} if "css" in inspect.signature(gr.Blocks.launch).parameters else {}
-    build_ui().queue().launch(server_name="127.0.0.1", server_port=7860, inbrowser=True, **kw)
+    # ChayServer.bat đặt các biến này: SHORTSFORGE_HOST=0.0.0.0 để máy khác trong mạng LAN mở được
+    host = os.environ.get("SHORTSFORGE_HOST", "127.0.0.1")
+    port = int(os.environ.get("SHORTSFORGE_PORT", "7860"))
+    browser = os.environ.get("SHORTSFORGE_BROWSER", "1") != "0"
+    build_ui().queue().launch(server_name=host, server_port=port, inbrowser=browser, **kw)
